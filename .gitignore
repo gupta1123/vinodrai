@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.DS_Store
+.env
+.env.*
+!.env.example
+*.log
+coverage/
+playwright-report/
+test-results/
+# Local legacy preview, separate from the live frontend
+/mock.js
+/scripts/tailnet-preview.mjs
+/test/workspace.test.js
+/workspace.json
+/Preview Login.txt
+/public/Machine1-1.png

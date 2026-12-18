@@ -1,0 +1,74 @@
+.live {
+  padding: clamp(16px, 2vw, 30px);
+  overflow-wrap: anywhere;
+}
+.spaced {
+  margin-block: 20px;
+}
+.records {
+  display: grid;
+  gap: 12px;
+}
+.entry {
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
+}
+.entry summary {
+  display: flex;
+  justify-content: space-between;
+}
+.values {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 17px;
+  padding-block: 12px;
+  overflow-wrap: anywhere;
+}
+.values .wide {
+  grid-column: 1/-1;
+}
+.values small {
+  margin-bottom: 4px;
+}
+.grant {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-block: 10px;
+}
+.grant input {
+  min-height: 16px;
+  width: 16px;
+  flex: none;
+}
+fieldset {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px;
+}
+.editor details label {
+  margin-top: 14px;
+}
+.live .tools {
+  justify-content: flex-start;
+  align-items: end;
+}
+.live .tools label {
+  min-width: 140px;
+}
+.live .item {
+  flex-wrap: wrap;
+}
+.profile b {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.live .grow {
+  min-width: 135px;
+}
+.live summary,
+.live p {
+  white-space: pre-line;
+}
