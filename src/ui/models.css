@@ -1,0 +1,238 @@
+.app .tools.model-tools {
+  justify-content: flex-start;
+}
+.model-tools .search {
+  flex: 1;
+  max-width: 340px;
+}
+.model-tools > span {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--muted);
+}
+.model-table {
+  overflow: hidden;
+}
+.model-title {
+  display: block;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 560;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.model-title small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+}
+.model-count {
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+  min-height: 30px;
+}
+.model-count svg {
+  color: var(--muted);
+}
+.model-title:hover,
+.model-count:hover {
+  color: var(--blue);
+}
+.model-form,
+.model-form section,
+.model-pair {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.model-form {
+  grid-column: 1/-1;
+  gap: 0;
+}
+.model-form .model-note {
+  margin: 20px 0 10px;
+}
+.editor .model-form .spec-group {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+.model-form .spec-group summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  min-height: 48px;
+  font-size: 14px;
+  font-weight: 550;
+  list-style: none;
+}
+.spec-group summary svg {
+  color: var(--muted);
+}
+.spec-group[open] summary svg {
+  transform: rotate(90deg);
+}
+.model-form .spec-group section {
+  padding: 4px 0 20px;
+}
+.editor .spec-group label {
+  margin-top: 0;
+}
+.model-tools .review-filter[aria-pressed='true'] {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+.model-form section + section {
+  border-top: 1px solid var(--line);
+  padding-top: 22px;
+}
+.model-form section h3,
+.model-form section p {
+  margin: 0;
+}
+.model-form section h3 + p {
+  margin-top: -9px;
+}
+.model-form .model-pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.model-form .sc-trigger {
+  height: 42px;
+}
+.model-form input:read-only {
+  background: var(--soft);
+  color: var(--muted);
+}
+.model-form input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.model-preview dl,
+.model-preview dd {
+  margin: 0;
+}
+.model-preview dl > div {
+  display: flex;
+  gap: 14px;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line2);
+  padding: 13px 0;
+  font-size: 14px;
+}
+.model-preview dt {
+  color: var(--muted);
+}
+.model-preview dd {
+  font-weight: 550;
+  text-align: right;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.model-pair > label:only-child {
+  grid-column: 1/-1;
+}
+.model-preview + footer {
+  padding: 16px 20px;
+  border-top: 1px solid var(--line);
+  gap: 10px;
+  justify-content: end;
+}
+.model-config,
+.model-options,
+.model-note {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px;
+  min-width: 0;
+}
+.model-config-heading,
+.model-options > div,
+.model-form .fuel-list,
+.model-form .fuel-list label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.model-form .fuel-list label {
+  flex-direction: row;
+  cursor: pointer;
+}
+.fuel-list input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--blue);
+  margin: 0;
+}
+.model-config-heading,
+.model-options > div {
+  justify-content: space-between;
+  font-size: 14px;
+}
+.model-config-heading {
+  margin-bottom: 12px;
+}
+.model-config-heading .btn {
+  font-size: 12px;
+  min-height: 28px;
+}
+.model-options > div + div {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  margin-top: 12px;
+}
+.model-extra,
+.model-options span,
+.model-note {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.model-form .add-option {
+  justify-self: start;
+}
+.model-note {
+  background: var(--soft);
+  margin: 0;
+}
+.model-preview dt {
+  flex-shrink: 0;
+  max-width: 52%;
+}
+.model-preview dd {
+  white-space: normal;
+}
+.model-title .model-review {
+  font-size: 12px;
+}
+.model-form .model-config .model-pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 420px) {
+  .model-form .model-config .model-pair {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 760px) {
+  .app .model-tools .search {
+    min-width: 100%;
+    max-width: none;
+  }
+  .model-table .ledger td[data-label='Machines'] {
+    grid-column: 1/-1;
+  }
+  .model-table .ledger td[data-label='Machines']:before {
+    content: 'Machines';
+  }
+  .model-count {
+    min-height: 24px;
+  }
+}
+@media (max-width: 520px) {
+  .model-form .model-pair {
+    grid-template-columns: 1fr;
+  }
+}

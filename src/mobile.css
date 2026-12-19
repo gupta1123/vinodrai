@@ -44,13 +44,13 @@
     padding-top: max(14px, env(safe-area-inset-top));
   }
   .editor input:not([type='checkbox']),
-  .editor select,
+  .editor .sc-trigger,
   .editor textarea,
   .login .secret input,
   .search input,
-  .tools select,
+  .tools .sc-trigger,
   .tools input,
-  .choose-section select {
+  .choose-section .sc-trigger {
     font-size: 16px;
   }
   input,
@@ -277,13 +277,13 @@
   .app:has(.phone-nav) .toast {
     bottom: calc(var(--dock) + 12px);
   }
-  .page > .tools:has(select) {
+  .page > .tools:has(.sc-trigger) {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
   }
-  .page > .tools select,
-  .machine-content .tools select {
+  .page > .tools .sc-trigger,
+  .machine-content .tools .sc-trigger {
     width: 100%;
     max-width: 100%;
     min-height: 46px;

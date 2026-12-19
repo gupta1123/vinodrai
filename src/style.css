@@ -30,20 +30,24 @@
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --ink: #eef5ff;
-  --text: #ced8e9;
-  --muted: #99abc5;
-  --line: #303e54;
-  --line2: #263449;
-  --soft: #111c2c;
-  --surface: #182437;
-  --blue: #74ceff;
-  --tint: #163651;
+  --ink: #fafafa;
+  --text: #e5e5e5;
+  --muted: #a3a3a3;
+  --line: #353535;
+  --line2: #2b2b2b;
+  --soft: #202020;
+  --surface: #171717;
+  --blue: #86b7ff;
+  --tint: #282828;
   --danger: #ff91a2;
   --green: #69dbb9;
   --success: #113d38;
-  --bg: #0c1523;
-  --brand: #185cdb;
+  --bg: #0a0a0a;
+  --brand: #1d5ed9;
+  --sky: var(--focus);
+  --decoration: var(--muted);
+  --overlay: #0009;
+  --elevation: 0 8px 32px #0005;
 }
 * {
   box-sizing: border-box;
@@ -396,7 +400,7 @@ main {
   color: #2e6583;
   background: #e1f2f6;
 }
-[data-theme='dark'] :is(.t2, .hue2, .t3, .hue3, .hue4) {
+[data-theme='dark'] :is(.avatar, .tile, .t2, .hue2, .t3, .hue3, .hue4) {
   background: var(--soft);
   color: var(--text);
 }
@@ -726,7 +730,7 @@ textarea::placeholder {
   color: var(--muted);
   max-width: 280px;
 }
-.tools select {
+.tools .sc-trigger {
   max-width: 215px;
   font-size: 13px;
   min-height: 40px;
@@ -771,7 +775,7 @@ dialog {
   border: 0;
   background: var(--surface);
   color: var(--ink);
-  box-shadow: -6px 0 38px #00102b1c;
+  box-shadow: var(--elevation, -6px 0 38px #00102b1c);
   overscroll-behavior: contain;
 }
 dialog[open] {
@@ -781,7 +785,7 @@ dialog[open] {
 }
 dialog::backdrop,
 .scrim {
-  background: #06163275;
+  background: var(--overlay, #06163275);
 }
 dialog header {
   padding: 17px 24px;
@@ -903,6 +907,11 @@ dialog header {
   align-items: center;
   gap: 10px;
   white-space: nowrap;
+}
+[data-theme='dark'] .toast {
+  background: var(--soft);
+  border: 1px solid var(--line);
+  box-shadow: var(--elevation);
 }
 .toast svg {
   color: #5adbb6;
@@ -1054,7 +1063,7 @@ dialog header {
     gap: 10px;
   }
   .search,
-  .tools select {
+  .tools .sc-trigger {
     max-width: none;
   }
   .tools .tabs,
@@ -1073,11 +1082,11 @@ dialog header {
   .tools:has(.tabs) .search {
     max-width: 100%;
   }
-  .tools:has(select) .search {
+  .tools:has(.sc-trigger) .search {
     flex: 1;
     min-width: 140px;
   }
-  .tools select {
+  .tools .sc-trigger {
     width: 138px;
   }
   .collection {

@@ -1,0 +1,302 @@
+.sc-popup,
+button.sc-trigger {
+  --sc-bg: #fff;
+  --sc-text: #18181b;
+  --sc-muted: #71717a;
+  --sc-line: #e4e4e7;
+  --sc-accent: #f4f4f5;
+  color: var(--sc-text);
+  background: var(--sc-bg);
+  border: 1px solid var(--sc-line);
+  border-radius: 7px;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  text-align: left;
+  letter-spacing: normal;
+}
+[data-theme='dark'] :is(.sc-popup, button.sc-trigger) {
+  --sc-bg: var(--surface);
+  --sc-text: var(--ink);
+  --sc-muted: var(--muted);
+  --sc-line: var(--line);
+  --sc-accent: var(--tint);
+}
+button.sc-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 36px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 12px;
+  box-shadow: 0 1px 2px #0000000d;
+  white-space: nowrap;
+}
+button.sc-trigger > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+button.sc-trigger:hover {
+  border-color: color-mix(in srgb, var(--sc-muted) 45%, var(--sc-line));
+}
+button.sc-trigger:focus-visible,
+.sc-calendar button:focus-visible {
+  outline: 0;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--sc-muted) 30%, transparent);
+  border-color: var(--sc-muted);
+}
+button.sc-trigger[data-placeholder],
+button.sc-trigger > svg,
+.sc-item > svg:first-child,
+.sc-item small {
+  color: var(--sc-muted);
+}
+.sc-trigger svg,
+.sc-popup svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+label button.sc-trigger,
+.choose-section button.sc-trigger {
+  width: 100%;
+}
+button.sc-date {
+  justify-content: flex-start;
+  min-width: min(100%, 190px);
+}
+body input.sc-field {
+  position: absolute;
+  overflow: hidden;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  pointer-events: none;
+}
+.sc-popup {
+  z-index: 2100;
+  padding: 4px;
+  min-width: 8rem;
+  max-width: calc(100vw - 16px);
+  max-height: var(--radix-popper-available-height, 75dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-shadow:
+    0 4px 6px -1px #0000001a,
+    0 2px 4px -2px #0000001a;
+  transform-origin: var(--radix-popper-transform-origin);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sc-popup[data-state='open'] {
+    animation: sc-in 0.12s ease-out;
+  }
+  @keyframes sc-in {
+    from {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+  }
+}
+.sc-popup.sc-list {
+  min-width: var(--radix-select-trigger-width);
+  max-width: min(max(360px, var(--radix-select-trigger-width)), 100vw - 16px);
+  max-height: min(24rem, var(--radix-select-content-available-height));
+  overflow: hidden;
+}
+.sc-popup.sc-models {
+  width: var(--radix-popover-trigger-width);
+  max-height: min(16rem, var(--radix-popover-content-available-height));
+}
+.sc-popup .sc-item,
+.sc-label,
+.sc-scroll {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  min-height: 32px;
+}
+.sc-popup .sc-item {
+  position: relative;
+  border-radius: 4px;
+  color: inherit;
+  cursor: default;
+  user-select: none;
+  outline: none;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.sc-list .sc-item {
+  padding-right: 32px;
+}
+.sc-item[role='option'] > span:last-child:not(:first-child) {
+  position: absolute;
+  right: 8px;
+  display: flex;
+}
+.sc-item .lucide-check,
+.sc-item small {
+  margin-left: auto;
+}
+.sc-item[data-highlighted],
+.sc-calendar button:enabled:hover {
+  background: var(--sc-accent);
+}
+.sc-item[data-disabled] {
+  pointer-events: none;
+  opacity: 0.5;
+}
+.sc-item[data-danger] {
+  color: var(--danger, #dc2626);
+}
+.sc-item[data-danger][data-highlighted] {
+  background: #ef444419;
+}
+.sc-divider {
+  height: 1px;
+  background: var(--sc-line);
+  margin: 4px -4px;
+}
+.sc-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--sc-muted);
+}
+.sc-scroll {
+  justify-content: center;
+  min-height: 24px;
+  padding: 4px;
+}
+.sc-calendar {
+  padding: 12px;
+  width: min(278px, 100vw - 16px);
+}
+.sc-calendar .rdp-months {
+  position: relative;
+}
+.sc-calendar .rdp-nav {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.sc-calendar .rdp-month_caption {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 32px;
+  font-weight: 500;
+  margin-bottom: 8px;
+}
+.sc-calendar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+  border-radius: 6px;
+  border: 0;
+  font: inherit;
+  background: none;
+  padding: 0;
+  min-height: 0;
+}
+.sc-calendar .rdp-nav button {
+  pointer-events: auto;
+  width: 32px;
+  height: 32px;
+}
+.sc-calendar table {
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: 0;
+  border-collapse: collapse;
+}
+.sc-calendar :is(td, th) {
+  background: none;
+  border: 0;
+  height: 36px;
+  text-align: center;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 400;
+  color: inherit;
+}
+.sc-calendar th.rdp-weekday {
+  font-size: 12px;
+  color: var(--sc-muted);
+}
+.sc-calendar .rdp-day_button {
+  width: 100%;
+  height: 36px;
+}
+.sc-calendar .rdp-outside {
+  color: var(--sc-muted);
+}
+.sc-calendar .rdp-today button {
+  background: var(--sc-accent);
+}
+.sc-calendar .rdp-selected button,
+.sc-calendar .rdp-selected button:enabled:hover,
+.sc-calendar .sc-actions button.primary {
+  color: var(--sc-bg);
+  background: var(--sc-text);
+}
+.sc-calendar :is(.sc-actions, .sc-time) {
+  border-top: 1px solid var(--sc-line);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  justify-content: space-between;
+}
+.sc-calendar .sc-actions button {
+  padding: 5px 10px;
+  font-weight: 500;
+  font-size: 13px;
+}
+.sc-calendar input[type='time'] {
+  width: 124px;
+  min-height: 34px;
+  background: var(--sc-bg);
+  color: inherit;
+  border: 1px solid var(--sc-line);
+}
+.sc-calendar input::-webkit-calendar-picker-indicator {
+  display: none;
+}
+
+.app .event-filters .sc-range {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.app .event-filters .sc-range label {
+  width: 203px;
+}
+@media (max-width: 760px) {
+  .app .event-filters .sc-range {
+    grid-column: 1/-1;
+  }
+  .app .event-filters .sc-range label {
+    width: 100%;
+  }
+
+  .sc-popup .sc-item,
+  button.sc-trigger {
+    min-height: 40px;
+  }
+  .app .tools button.sc-trigger {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+}

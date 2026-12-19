@@ -32,7 +32,7 @@
   height: 74px;
   width: 103px;
   flex: none;
-  border: 1px solid #dbe6f3;
+  border: 1px solid var(--art-border, #dbe6f3);
 }
 .lead .art img {
   height: 64px;
@@ -127,47 +127,6 @@
 .detail-nav button[aria-expanded='true'] svg:last-child {
   transform: rotate(180deg);
 }
-.more-sections {
-  position: absolute;
-  right: 15px;
-  top: calc(100% - 4px);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 13px;
-  width: 232px;
-  padding: 7px;
-  box-shadow:
-    0 12px 38px #0c234520,
-    0 3px 6px #0c234510;
-  max-height: 55dvh;
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-.more-sections small {
-  font-size: 11px;
-  font-weight: 580;
-  color: var(--muted);
-  margin: 8px 11px 4px;
-}
-.more-sections > div + div {
-  margin-top: 6px;
-  border-top: 1px solid var(--line);
-  padding-top: 2px;
-}
-.more-sections a {
-  color: var(--text);
-  padding: 9px 11px;
-  gap: 11px;
-  border-radius: 7px;
-}
-.more-sections a:hover,
-.more-sections a[aria-current] {
-  background: var(--tint);
-  color: var(--blue);
-}
-.more-sections .lucide-check {
-  margin-left: auto;
-}
 .detail-nav .choose-section {
   display: none;
 }
@@ -196,7 +155,7 @@
   margin-left: auto;
 }
 .machine-content > .tools input,
-.machine-content > .tools select {
+.machine-content > .tools .sc-trigger {
   min-height: 40px;
   max-width: none;
 }
@@ -215,7 +174,7 @@
   padding: 18px 24px;
 }
 .detail-block h3 svg {
-  color: var(--blue);
+  color: var(--decoration, var(--blue));
 }
 .detail-block > .values {
   display: flex;
@@ -333,7 +292,7 @@
   }
 }
 @container (max-width:480px) {
-  .detail-nav:has(.choose-section) > :is(a, button, .more-sections) {
+  .detail-nav:has(.choose-section) > :is(a, button) {
     display: none;
   }
   .detail-nav .choose-section {
@@ -342,20 +301,6 @@
     width: 100%;
     color: var(--blue);
     font-weight: 580;
-  }
-  .choose-section svg:last-of-type {
-    margin-left: auto;
-  }
-  .choose-section select {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    opacity: 0;
-    cursor: pointer;
-  }
-  .choose-section:focus-within {
-    outline: 2px solid var(--blue);
   }
   .detail-nav {
     min-height: 50px;

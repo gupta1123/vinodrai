@@ -2,7 +2,9 @@
 
 Use Node 22.12 or newer. Install with `npm ci`, run `npm run dev` and open [Vinodrai Admin](http://127.0.0.1:5175/login). Sign in with a backend account's username and password.
 
-Development and Vite preview forward `/api/v1/` to `https://vinodrai-965df8cfa7f3.herokuapp.com`. Changes on localhost affect real backend records. The backend team describes CORVINA readings as simulated. No local demo records are migrated. A static deployment of `dist` needs the same reverse proxy and a fallback to index.html for application routes.
+Development forwards `/api/v1/` to `https://vinodrai-965df8cfa7f3.herokuapp.com` without requiring an environment file. Changes on localhost affect real backend records. The backend team describes CORVINA readings as simulated. No local demo records are migrated.
+
+For direct API requests, set `VITE_API_BASE_URL=https://vinodrai-965df8cfa7f3.herokuapp.com/api/v1` before running `npm run build`. The backend must allow the frontend origin through CORS. Vite preview uses the built configuration too. If the variable is unset or blank, requests use `/api/v1/`. Vite preview proxies this path automatically. Static hosts using this fallback need a reverse proxy for it. In either case, configure an index.html fallback for application routes.
 
 - The browser stores the access and refresh tokens in session storage. Sign out after use.
 - Platform administrators manage buyers, machines, users, machine access, documents, shared contact and integrations. Buyer creation includes the first Client Admin username and password. Company email is optional. Open the saved customer to register machines.

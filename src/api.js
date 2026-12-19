@@ -1,4 +1,8 @@
+import { registerable } from './ui/machineRules.js'
 const key = 'vinodrai.phase1'
+const apiBase =
+  (import.meta.env?.PROD && import.meta.env.VITE_API_BASE_URL?.trim().replace(/\/+$/, '')) ||
+  '/api/v1'
 const session = () => JSON.parse(sessionStorage.getItem(key) || '{}')
 let refreshing
 export function clear() {
@@ -6,7 +10,7 @@ export function clear() {
   window.dispatchEvent(new Event('signedout'))
 }
 async function send(path, body, method, token) {
-  const response = await fetch('/api/v1/' + path, {
+  const response = await fetch(apiBase + '/' + path, {
     method,
     cache: 'no-store',
     credentials: 'omit',
@@ -22,7 +26,12 @@ async function send(path, body, method, token) {
   if (!response.ok || !payload)
     throw Object.assign(
       new Error(
-        payload?.message ||
+        (payload?.error === 'SERIAL_EXISTS' ||
+        payload?.message?.includes?.('machines_serial_number_key')
+          ? 'This serial number is already registered. Search Machines for the existing record.'
+          : payload?.error === 'CORVINA_DEVICE_EXISTS'
+            ? 'This controller device ID is already linked to another machine.'
+            : payload?.message) ||
           payload?.error?.message ||
           'Unable to complete request (' + response.status + ').',
       ),
@@ -37,8 +46,12 @@ function remember(data) {
     JSON.stringify({ access_token: data.access_token, refresh_token: data.refresh_token }),
   )
 }
+export const finishSetup = (token, password) =>
+  send('auth/customer-setup', { token, password }, 'POST')
 export async function login({ username, password }) {
-  remember(await send('auth/login', { username: username.trim(), password }, 'POST'))
+  const identifier = username.trim()
+  const identity = identifier.includes('@') ? { email: identifier } : { username: identifier }
+  remember(await send('auth/login', { ...identity, password }, 'POST'))
 }
 export function buyerPayload({ admin_name, username, password, contact_email, ...company }) {
   const email = contact_email?.trim()
@@ -120,12 +133,16 @@ export async function workspace() {
   )
   const models = rows(catalogue).map((p) => ({
     ...p,
-    name: p.model_name || p.model || p.name || p.id,
+    name: p.display_name || p.model_name || p.model || p.name || p.model_code || p.id,
+    code: p.model_code || p.model || p.name || p.display_name || p.model_name || p.id,
+    catalogued: true,
     series: p.series || 'Other',
-    image: p.image_url,
+    image: p.files?.photo?.url || p.specifications?.image_url || p.image_url,
   }))
   const machines = units.map((m) => {
-    let p = models.find((p) => p.id === m.model_id) || models.find((p) => p.name === m.model)
+    let p = m.model_id
+      ? models.find((p) => p.id === m.model_id)
+      : models.find((p) => p.code === m.model) || models.find((p) => p.name === m.model)
     if (!p) {
       p = {
         id: m.model_id || 'model:' + m.model,
@@ -136,6 +153,8 @@ export async function workspace() {
     }
     return {
       ...m,
+      modelThumb: p.files?.photo?.thumbnail_url,
+      needsModel: admin && (!m.model_id || !registerable(p)),
       code: m.serial_number || m.id,
       model: p.id,
       modelName: m.model || p.name,
@@ -144,12 +163,23 @@ export async function workspace() {
   })
   const customers = buyers.map((c) => ({
     ...c,
+    ...c.customer_profiles,
+    code: c.customer_profiles?.number
+      ? 'CUS-' + String(c.customer_profiles.number).padStart(5, '0')
+      : '',
+    users: c.users?.map((u) => ({ ...u, tenant_id: c.id })),
     name: c.company_name || c.name || c.id,
     person: c.contact_name,
     phone: c.contact_phone,
     email: c.contact_email,
     active: c.is_active !== false,
   }))
+  for (const unit of machines) {
+    const site = customers
+      .find((c) => c.id === unit.customer)
+      ?.customer_locations?.find((s) => s.id === unit.installation?.location_id)
+    if (site) unit.installation = { ...unit.installation, location: site.name }
+  }
   return {
     revision: crypto.randomUUID(),
     permissions: profile.permissions,
@@ -157,6 +187,14 @@ export async function workspace() {
     admin,
     manager,
     models,
+    lifecycle: catalogue.lifecycle === true,
+    mappingFields:catalogue.mapping_fields || [],
+    telemetryMode:
+      catalogue.telemetry_mode || units.find((m) => m.telemetry_mode)?.telemetry_mode || 'UNKNOWN',
+    accountsReady: catalogue.accounts_ready === true || buyers[0]?.accounts_ready === true,
+    catalogueSeries: catalogue.series,
+    profiles: catalogue.profiles || [],
+    uploadsEnabled: catalogue.file_uploads === true,
     machines,
     customers,
     series: [...new Set(models.map((p) => p.series))].map((name) => ({ id: name, name })),

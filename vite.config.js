@@ -11,5 +11,15 @@ const proxy = {
 export default defineConfig({
   server: { port: 5175, strictPort: true, host: '127.0.0.1', proxy },
   preview: { host: '127.0.0.1', proxy },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('/node_modules/@radix-ui/')) return 'radix'
+          if (id.includes('/node_modules/react-day-picker/') || id.includes('/node_modules/date-fns/')) return 'calendar'
+        },
+      },
+    },
+  },
   plugins: [react()],
 })

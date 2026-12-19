@@ -1,11 +1,24 @@
-import React, {
-  createContext,
-  useContext,
-  useState,
-  useEffect,
-  useRef,
-  useLayoutEffect,
-} from 'react'
+import { Knowledge } from './ui/Knowledge'
+import { Customers as CustomerIndex, Customer as CustomerPage } from './ui/Accounts'
+import {
+  CustomerFields,
+  UserFields,
+  Grants,
+  Setup,
+  customerInput,
+  memberInput,
+} from './ui/AccountForms'
+import { MachineEditor, InstallationPhoto, InstallationSummary } from './ui/MachineEditor'
+import { machinePayload, registerable, warranty } from './ui/machineRules'
+import { PagedList, ReportPage } from './ui/Pagination'
+import { MediaPreview, PdfInput, useStoredPreview } from './ui/MediaPreview'
+import { Attachment, collectFiles } from './ui/Attachments'
+import { ModelDirectory, ModelFields, modelPayload } from './ui/Models'
+import DatePicker from './ui/CalendarField'
+import { Contact, Support } from './ui/Resources'
+import { Brand, Sidebar, Topbar, PhoneNav, sections, setupLinks } from './ui/Shell'
+import { Tabs, SearchField } from './ui/Controls'
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createPortal } from 'react-dom'
 import {
@@ -13,7 +26,6 @@ import {
   Routes,
   Route,
   Link,
-  NavLink,
   Navigate,
   useNavigate,
   useParams,
@@ -23,22 +35,11 @@ import {
 import {
   Users,
   Factory,
-  Layers,
-  BookOpen,
-  LifeBuoy,
-  MessagesSquare,
-  Headphones,
-  Sun,
-  Moon,
-  LogOut,
   Search,
-  Menu,
-  X,
   Eye,
   EyeOff,
   Plus,
   ChevronRight,
-  ChevronLeft,
   Check,
   Copy,
   RefreshCw,
@@ -46,26 +47,12 @@ import {
   ArrowUpRight,
   Trash2,
   Pencil,
-  Boxes,
   ArrowDownUp,
   LockKeyhole,
   UserRound,
-  PanelLeftClose,
-  PanelLeftOpen,
-  FilePlus2,
-  Wrench,
-  CircleHelp,
-  ScanLine,
   Download,
-  FileText,
-  Phone,
-  MapPin,
   Building2,
-  Mail,
-  Globe,
-  Clock,
   CheckCircle2,
-  ArrowLeft,
   ChevronDown,
   FolderOpen,
 } from 'lucide-react'
@@ -73,23 +60,19 @@ import '@fontsource-variable/geist'
 import './style.css'
 import './workspace.css'
 
-import { api, clear, login, buyerPayload, workspace, list, rows } from './api'
+import { api, clear, login, workspace, list, rows } from './api'
 import './live.css'
 import './mobile.css'
 import { DetailNav, Sections, title as detailLabel } from './Details'
-const sections = [
-  ['fleet', 'Fleet overview', Boxes],
-  ['customers', 'Customers', Users],
-  ['machines', 'Machines', Factory],
-  ['catalogue', 'Catalogue', Layers],
-  ['events', 'Events', ScanLine],
-  ['documents', 'Documents', BookOpen],
-  ['contact', 'Contact us', Headphones],
-  ['connections', 'Connections', Layers],
-  ['mappings', 'Tag mappings', ArrowDownUp],
-  ['account', 'Account', UserRound],
-]
+import { TriangleAlert, List, LayoutGrid, Filter } from 'lucide-react'
+import { ActionMenu, Button, IconBtn, Drawer, Table } from './ui/Controls'
+import { Fleet, Readings, EventLog, MachineList, State, Faults } from './ui/Monitoring'
+import { connection, scopeLabel, summaryFaults, words, localTime, duration } from './ui/format'
+import './ui/studio.css'
+import { Select, PickerChange } from './ui/Pickers'
+const Playground = import.meta.env.DEV ? React.lazy(() => import('./design/Playground')) : null
 const labels = {
+  catalogue: 'model',
   customers: 'customer',
   machines: 'machine',
   users: 'user',
@@ -101,6 +84,7 @@ const labels = {
   mappings: 'tag mapping',
   password: 'password',
   photo: 'machine photo',
+  resetLogin: 'password',
   permissions: 'permissions',
   credentials: 'machine key',
   sync: 'sync',
@@ -108,41 +92,6 @@ const labels = {
 const Context = createContext(null)
 const useApp = () => useContext(Context)
 const get = (list, id) => list.find((o) => o.id === id)
-function Button({
-  icon: Icon,
-  children,
-  primary,
-  danger,
-  className = '',
-  type = 'button',
-  ...props
-}) {
-  return (
-    <button
-      {...props}
-      type={type}
-      className={['btn', primary ? 'primary' : '', danger ? 'danger' : '', className].join(' ')}
-    >
-      {Icon && <Icon />}
-      {children}
-    </button>
-  )
-}
-function IconBtn({ icon: Icon, label, ...props }) {
-  return (
-    <button type="button" className="icon" title={label} aria-label={label} {...props}>
-      <Icon />
-    </button>
-  )
-}
-function Brand() {
-  return (
-    <span className="wordmark">
-      <span className="symbol" aria-hidden="true" />
-      <span>Vinodrai</span>
-    </span>
-  )
-}
 function Login({ load }) {
   useEffect(() => {
     document.title = 'Sign in · Vinodrai'
@@ -177,11 +126,11 @@ function Login({ load }) {
           }}
         >
           <div className="login-heading">
-            <h1>Welcome back</h1>
-            <p>Sign in to Vinodrai Admin</p>
+            <h1>Sign in to Vinodrai</h1>
+            <p>Use your workspace username or email.</p>
           </div>
           <label>
-            Username
+            Username or email
             <div className="secret">
               <UserRound />
               <input
@@ -191,7 +140,7 @@ function Login({ load }) {
                 spellCheck={false}
                 pattern=".*\S.*"
                 autoComplete="username"
-                placeholder="Enter username"
+                placeholder="Enter username or email"
                 required
               />
             </div>
@@ -204,7 +153,6 @@ function Login({ load }) {
                 name="password"
                 type={show ? 'text' : 'password'}
                 autoComplete="current-password"
-
                 required
               />
               <IconBtn
@@ -225,60 +173,6 @@ function Login({ load }) {
     </main>
   )
 }
-function Drawer({ title, close, children }) {
-  const ref = useRef()
-  useLayoutEffect(() => {
-    const dialog = ref.current
-    dialog.showModal()
-    return () => dialog.close()
-  }, [])
-  return createPortal(
-    <dialog
-      ref={ref}
-      aria-label={title}
-      onCancel={(e) => {
-        e.preventDefault()
-        close()
-      }}
-      onClick={(e) => {
-        if (e.target === ref.current && e.clientX < ref.current.getBoundingClientRect().left)
-          close()
-      }}
-    >
-      <header>
-        <h2>{title}</h2>
-        <IconBtn label="Close" icon={X} onClick={close} />
-      </header>
-      {children}
-    </dialog>,
-    document.body,
-  )
-}
-function PhoneNav({ admin, section, openMenu }) {
-  const links = admin ? ['fleet', 'customers', 'machines'] : ['machines', 'account']
-  return (
-    <div role="navigation" aria-label="Quick access" className="phone-nav">
-      {links.map((key) => {
-        const [, name, Icon] = sections.find(([id]) => id === key)
-        return (
-          <NavLink key={key} to={'/' + key}>
-            <Icon />
-            {key === 'fleet' ? 'Fleet' : name}
-          </NavLink>
-        )
-      })}
-      <button
-        type="button"
-        className={!links.includes(section) ? 'active' : ''}
-        aria-label="Open menu"
-        onClick={openMenu}
-      >
-        <Menu />
-        More
-      </button>
-    </div>
-  )
-}
 function App() {
   const [compact, collapse] = useState(localStorage.compactRail === 'yes')
   const [headSlot, slot] = useState(null),
@@ -290,14 +184,21 @@ function App() {
     [menu, expand] = useState(false)
   const navigate = useNavigate(),
     { pathname, state, search } = useLocation()
-  const load = () =>
-    workspace().then((data) => {
+  const refreshed = useRef(0)
+  const sequence = useRef(0)
+  const load = () => {
+    const token = ++sequence.current
+    return workspace().then((data) => {
+      if (token !== sequence.current) return data
+      refreshed.current = Date.now()
       fail('')
       set(data)
       return data
     })
+  }
   useEffect(() => {
     function out() {
+      sequence.current++
       fail('')
       open(null)
       expand(false)
@@ -332,7 +233,7 @@ function App() {
     }
     wide.addEventListener('change', closeOnDesktop)
     function keys(e) {
-      if (e.key === 'Escape') expand(false)
+      if (e.key === 'Escape' && !document.querySelector('.sc-popup')) expand(false)
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && db && !panel) {
         e.preventDefault()
         expand(false)
@@ -345,6 +246,45 @@ function App() {
       wide.removeEventListener('change', closeOnDesktop)
     }
   }, [db, panel])
+  const signedIn = !!db
+  useEffect(() => {
+    if (
+      !signedIn ||
+      (![
+        '/fleet',
+        '/monitor',
+        '/maintenance',
+        '/machines',
+        '/breakdowns',
+        '/events',
+        '/customers',
+      ].includes(pathname) &&
+        !(
+          /^\/machines\/[^/]+$/.test(pathname) &&
+          !pathname.endsWith('/new') &&
+          ['overview', 'events', 'breakdowns'].includes(
+            new URLSearchParams(search).get('tab') || 'overview',
+          )
+        )) ||
+      panel ||
+      menu
+    )
+      return
+    const refresh = () => {
+      if (!document.hidden && !document.querySelector('dialog[open],.sc-popup'))
+        load().catch(() => tell('Refresh failed. Showing the previous readings.'))
+    }
+    const resume = () => {
+      if (Date.now() - refreshed.current > 15000) refresh()
+    }
+    resume()
+    document.addEventListener('visibilitychange', resume)
+    const timer = setInterval(refresh, 60000)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', resume)
+    }
+  }, [signedIn, pathname, search, panel, menu])
   if (failure)
     return (
       <div className="empty">
@@ -358,7 +298,19 @@ function App() {
   const edit = (type, item = {}, options = {}) => {
     if (
       !item.id &&
+      (type === 'customers' || type === 'users' || (type === 'machines' && item.customer))
+    ) {
+      open({
+        type,
+        creating: true,
+        item: { ...item, tenant_id: item.tenant_id || item.customer || db.user.tenant_id },
+      })
+      return
+    }
+    if (
+      !item.id &&
       [
+        'catalogue',
         'customers',
         'machines',
         'documents',
@@ -405,112 +357,32 @@ function App() {
   return (
     <Context.Provider value={context}>
       <div className={'app ' + (menu ? 'expanded ' : '') + (compact ? 'compact' : '')}>
-        {menu && <button className="scrim" aria-label="Close menu" onClick={() => expand(false)} />}
-        <aside>
-          <div className="rail-header">
-            <Link
-              to="/customers"
-              className="brand"
-              aria-label="Vinodrai"
-              onClick={() => expand(false)}
-            >
-              <Brand />
-            </Link>
-            <IconBtn
-              className="icon dismiss-menu"
-              label="Close navigation"
-              icon={X}
-              onClick={() => expand(false)}
-            />
-            <IconBtn
-              className="icon collapse"
-              label={compact ? 'Expand sidebar' : 'Collapse sidebar'}
-              icon={compact ? PanelLeftOpen : PanelLeftClose}
-              onClick={() => {
-                localStorage.compactRail = compact ? 'no' : 'yes'
-                collapse(!compact)
-              }}
-            />
-          </div>
-          <button
-            className="find"
-            aria-label="Search workspace"
-            title="Search workspace"
-            onClick={() => {
-              expand(false)
-              edit('search')
-            }}
-          >
-            <Search />
-            <span>Search</span>
-            <kbd>⌘ K</kbd>
-          </button>
-          <nav>
-            {sections
-              .filter(([k]) => db.admin || ['machines', 'account'].includes(k))
-              .map(([key, name, Icon], i) => (
-                <React.Fragment key={key}>
-                  {[0, 5, 7].includes(i) && (
-                    <h4>{{ 0: 'Workspace', 5: 'Support', 7: 'Settings' }[i]}</h4>
-                  )}
-                  <NavLink
-                    aria-label={name}
-                    title={name}
-                    to={'/' + key}
-                    onClick={() => expand(false)}
-                  >
-                    <Icon />
-                    <span>{name}</span>
-                  </NavLink>
-                </React.Fragment>
-              ))}
-          </nav>
-          <div className="rail-art" aria-hidden="true" />
-          <div className="profile">
-            <span className="avatar">{db.user.name?.[0] || 'V'}</span>
-            <div>
-              <b>{db.user.name || db.user.username || db.user.email}</b>
-              <small>{pretty(db.user.role)}</small>
-            </div>
-            <IconBtn
-              icon={LogOut}
-              label="Sign out"
-              onClick={async () => {
-                try {
-                  await api('auth/logout', undefined, 'POST')
-                  clear()
-                } catch {
-                  clear()
-                }
-              }}
-            />
-          </div>
-        </aside>
+        <Sidebar {...{ section, menu, expand, compact, collapse, db, edit, theme, dark }} />
         <main inert={menu}>
-          <header className="bar">
-            <IconBtn icon={Menu} label="Open menu" onClick={() => expand(true)} />
-            {!pathname.split('/')[2] && (
-              <IconBtn
-                className="icon phone-search"
-                icon={Search}
-                label="Search workspace"
-                onClick={() => edit('search')}
-              />
-            )}
-            {pathname.split('/')[2] && (
-              <Link className="parent" aria-label="Back" replace to={back}>
-                <ArrowLeft />
-              </Link>
-            )}
-            <div ref={slot} className="heading-slot" />
-            <IconBtn
-              label={dark ? 'Light mode' : 'Dark mode'}
-              icon={dark ? Sun : Moon}
-              onClick={() => theme(!dark)}
-            />
-          </header>
+          <Topbar {...{ db, section, back, pathname, expand, slot, edit, dark, theme }} />
           <div className="page" key={pathname}>
+            {(db.telemetryMode === 'SIMULATED' ||
+              db.machines.some((m) => m.telemetry_mode === 'SIMULATED')) &&
+              !pathname.endsWith('/new') &&
+              /^\/(machines|monitor|fleet|events|breakdowns|overview|$)/.test(pathname) && (
+                <div className="simulation-note" role="note">
+                  {db.machines.some((m) => m.telemetry_source === 'corvina')
+                    ? 'Some machines still have simulated readings. Check each machine before using reports.'
+                    : 'Machine readings and alerts are simulated.'}
+                </div>
+              )}
             <Routes>
+              {import.meta.env.DEV && db.admin && (
+                <Route
+                  path="/design-system"
+                  element={
+                    <React.Suspense fallback="Loading components…">
+                      <Head title="Component library" />
+                      <Playground />
+                    </React.Suspense>
+                  }
+                />
+              )}
               <Route path="/machines" element={<Machines />} />
               <Route path="/machines/:id" element={<Machine />} />
               <Route path="/account" element={<Account />} />
@@ -518,8 +390,12 @@ function App() {
                 <>
                   <Route path="/customers" element={<Customers />} />
                   <Route path="/customers/:id" element={<Customer />} />
+                  <Route path="/monitor" element={<Machines monitor />} />
+                  <Route path="/maintenance" element={<MaintenanceDirectory />} />
+                  <Route path="/settings" element={<SettingsDirectory />} />
+                  <Route path="/documents" element={<Library />} />
                   <Route path="/catalogue" element={<Catalogue />} />
-                  {['fleet', 'events', 'documents', 'contact', 'connections', 'mappings'].map(
+                  {['fleet', 'breakdowns', 'events', 'contact', 'connections', 'mappings'].map(
                     (k) => (
                       <Route key={k} path={'/' + k} element={<Area type={k} />} />
                     ),
@@ -528,6 +404,7 @@ function App() {
               )}
               {(db.admin
                 ? [
+                    'catalogue',
                     'customers',
                     'machines',
                     'users',
@@ -549,7 +426,7 @@ function App() {
               ))}
               <Route
                 path="*"
-                element={<Navigate to={db.admin ? '/customers' : '/machines'} replace />}
+                element={<Navigate to={db.admin ? '/fleet' : '/machines'} replace />}
               />
             </Routes>
           </div>
@@ -557,7 +434,8 @@ function App() {
             <PhoneNav section={section} admin={db.admin} openMenu={() => expand(true)} />
           )}
         </main>
-        {panel && (panel.type === 'search' ? <Finder /> : <Editor panel={panel} />)}
+        {panel &&
+          (panel.type === 'search' ? <Finder /> : <Editor key={panel.type} panel={panel} />)}
         {message && (
           <div role="status" className="toast">
             <CheckCircle2 />
@@ -582,35 +460,6 @@ function Head({ title, children }) {
       </div>,
       headSlot,
     )
-  )
-}
-function SearchField({ value, set, placeholder }) {
-  return (
-    <div className="search">
-      <Search />
-      <input
-        type="search"
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') e.preventDefault()
-        }}
-        value={value}
-        onChange={(e) => set(e.target.value)}
-        placeholder={placeholder}
-        aria-label={placeholder}
-      />
-    </div>
-  )
-}
-function Tabs({ items, value, set }) {
-  return (
-    <div className="tabs">
-      {items.map(([v, name, n]) => (
-        <button type="button" key={v} aria-pressed={v === value} onClick={() => set(v)}>
-          {name}
-          {n != null && <span>{n}</span>}
-        </button>
-      ))}
-    </div>
   )
 }
 const match = (q, ...values) => values.join(' ').toLowerCase().includes(q.trim().toLowerCase())
@@ -640,181 +489,8 @@ function Empty({ text = 'No matches' }) {
     </div>
   )
 }
-function MetricDrawing({ index }) {
-  const heights = [
-    [1, 1, 2, 3, 2, 1],
-    [1, 2, 2, 1, 2, 3],
-    [2, 1, 3, 2, 3, 2],
-    [1, 2, 1, 2, 1, 1],
-  ][index]
-  return (
-    <svg className="metric-art" aria-hidden="true" viewBox="0 0 130 90">
-      <g fill="none" stroke="currentColor" strokeWidth=".7">
-        {Array.from({ length: 9 }, (_, i) => (
-          <path
-            key={i}
-            opacity=".21"
-            d={'M0 ' + (34 + 13 * i) + 'l140 -70 M0 ' + (13 * i - 38) + 'l140 70'}
-          />
-        ))}
-        {heights.map((height, i) => {
-          const x = 64 + 20 * ((i % 3) - Math.floor(i / 3)),
-            y = 47 + 10 * ((i % 3) + Math.floor(i / 3))
-          return (
-            <g key={i} transform={'translate(' + x + ' ' + y + ')'}>
-              {Array.from({ length: height }, (_, j) => (
-                <g key={j} transform={'translate(0 ' + -14 * j + ')'}>
-                  <path d="M-18 0V-12L0 -21L18 -12V0L0 9Z" fill="var(--surface)" />
-                  <path d="M-18 0V-12L0 -3V9Z" fill="currentColor" fillOpacity=".16" />
-                  <path d="M18 0V-12L0 -3V9Z" fill="currentColor" fillOpacity=".42" />
-                  <path d="M-18 -12L0 -21L18 -12L0 -3Z" fill="currentColor" fillOpacity=".06" />
-                </g>
-              ))}
-            </g>
-          )
-        })}
-      </g>
-    </svg>
-  )
-}
 function Customers() {
-  const { customers, machines, edit, model } = useApp()
-  const [q, search] = useState(''),
-    [tab, filter] = useState('all'),
-    [page, go] = useState(0),
-    [order, sort] = useState(false)
-  const active = customers.filter((c) => c.active).length,
-    assigned = machines.filter((m) => m.customer).length
-  const results = customers.filter(
-    (c) =>
-      match(q, c.name, c.person, c.phone, c.email) &&
-      (tab === 'all' || c.active === (tab === 'active')),
-  )
-  if (order) results.sort((a, b) => a.name.localeCompare(b.name))
-  const index = Math.min(page, Math.max(0, Math.ceil(results.length / 8) - 1))
-  return (
-    <>
-      <Head title="Customers">
-        <Button primary icon={Plus} onClick={() => edit('customers')}>
-          Add customer
-        </Button>
-      </Head>
-      <div className="stats">
-        {[
-          [Users, 'Total customers', customers.length],
-          [CheckCircle2, 'Active customers', active],
-          [Boxes, 'Assigned machines', assigned],
-          [ScanLine, 'Available machines', machines.length - assigned],
-        ].map(([Icon, label, n], i) => (
-          <div key={label}>
-            <small>
-              <Icon />
-              {label}
-            </small>
-            <strong>{n}</strong>
-            <MetricDrawing index={i} />
-          </div>
-        ))}
-      </div>
-      <section className="card directory">
-        <div className="tools">
-          <Tabs
-            items={[
-              ['all', 'All', customers.length],
-              ['active', 'Active', active],
-              ['inactive', 'Inactive', customers.length - active],
-            ]}
-            value={tab}
-            set={(t) => {
-              filter(t)
-              go(0)
-            }}
-          />
-          <SearchField
-            value={q}
-            set={(v) => {
-              search(v)
-              go(0)
-            }}
-            placeholder="Search customers"
-          />
-        </div>
-        <div className="customer-row cols">
-          <button
-            onClick={() => {
-              sort(!order)
-              go(0)
-            }}
-          >
-            Customer <ArrowDownUp size={14} />
-          </button>
-          <span>Contact email</span>
-          <span>Contact</span>
-          <span>Machines</span>
-          <span>Status</span>
-          <span />
-        </div>
-        {results.slice(index * 8, index * 8 + 8).map((c) => {
-          const units = machines.filter((m) => m.customer === c.id)
-          return (
-            <div className="customer-row record" key={c.id}>
-              <Link to={'/customers/' + c.id} className="cell">
-                <Avatar item={c} />
-                <div>
-                  <b>{c.name}</b>
-                </div>
-              </Link>
-              <span className="user-name">{c.email || '—'}</span>
-              <div className="contact">
-                <span>{c.person || '—'}</span>
-                <small>{c.phone}</small>
-              </div>
-              <span
-                className="units"
-                title={units.map((m) => m.code + ' · ' + model(m.model).name).join(', ')}
-              >
-                <Factory />
-                {units.length}
-              </span>
-              <Status active={c.active} />
-              <div className="row-buttons">
-                <IconBtn
-                  icon={Pencil}
-                  label={'Edit ' + c.name}
-                  onClick={() => edit('customers', c)}
-                />
-                <ChevronRight />
-              </div>
-            </div>
-          )
-        })}
-        {!results.length && (
-          <Empty text={customers.length ? 'No matching customers' : 'No customers yet'} />
-        )}
-        <footer>
-          <span>
-            {results.length ? index * 8 + 1 : 0}–{Math.min(results.length, index * 8 + 8)} of{' '}
-            {results.length} customers
-          </span>
-          <div className="buttons">
-            <IconBtn
-              label="Previous page"
-              icon={ChevronLeft}
-              disabled={!index}
-              onClick={() => go(index - 1)}
-            />
-            <b>{index + 1}</b>
-            <IconBtn
-              label="Next page"
-              icon={ChevronRight}
-              disabled={(index + 1) * 8 >= results.length}
-              onClick={() => go(index + 1)}
-            />
-          </div>
-        </footer>
-      </section>
-    </>
-  )
+  return <CustomerIndex app={useApp()} Head={Head} />
 }
 function Art({ model }) {
   return (
@@ -824,26 +500,48 @@ function Art({ model }) {
   )
 }
 function MachineImage({ machine: m, model: p }) {
-  const family = String(p.series)
-    .toUpperCase()
-    .replace(/ SERIES$/, '')
+  const { admin } = useApp()
+  const path = admin && m.image_path ? 'admin/machines/' + m.id + '/preview' : null
+  const file = useStoredPreview(path, m.image_path)
   const image =
-    m.photo_url ||
-    m.image_url ||
-    p.image ||
-    {
-      EN: '/EN-1000.png',
-      CLAMSHELL: '/CS-5000.png',
-      DUROLINE: '/Duroline.png',
-      'THREE ARM': '/3-Arm.png',
-    }[family]
+    file?.preview_url || m.photo_url || m.image_url || p?.files?.photo?.preview_url || p?.image
+  if (path && file === undefined)
+    return (
+      <div className="art">
+        <span className="media-skeleton" />
+      </div>
+    )
   return <Art model={{ image }} />
+}
+function Directory({ units, owner = false }) {
+  const { customer, admin, manager, permissions, edit } = useApp()
+  return (
+    <MachineList
+      units={units}
+      customer={customer}
+      showOwner={admin && !owner}
+      canAccess={(m) =>
+        admin ||
+        manager ||
+        !Array.isArray(permissions) ||
+        permissions.includes('BREAKDOWNS') ||
+        permissions.some((p) => p.machine_id === m.id && p.allowed_modules?.includes('BREAKDOWNS'))
+      }
+      actions={
+        admin || manager
+          ? (m) => (
+              <IconBtn label={'Edit ' + m.code} icon={Pencil} onClick={() => edit('machines', m)} />
+            )
+          : null
+      }
+    />
+  )
 }
 function Grid({ units }) {
   const { model, series, customer, edit, admin, manager } = useApp()
   return units.length ? (
-    <div className="cards">
-      {units.map((m) => {
+    <PagedList className="cards" label="Machines" items={units}>
+      {(m) => {
         const p = model(m.model)
         return (
           <article className="card unit" key={m.id}>
@@ -851,7 +549,7 @@ function Grid({ units }) {
             <section>
               <div className="between">
                 <Link to={'/machines/' + m.id}>
-                  <h2>{m.code}</h2>
+                  <h2>{m.nickname || m.code}</h2>
                 </Link>
                 {(admin || manager) && (
                   <IconBtn
@@ -862,21 +560,14 @@ function Grid({ units }) {
                 )}
               </div>
               <p>
-                {series(p.series)} · {p.name}
+                {m.nickname ? m.code + ' · ' : ''}
+                {p.name}
               </p>
-              <small>
-                {[
-                  typeof (m.is_online ?? m.online) === 'boolean'
-                    ? (m.is_online ?? m.online)
-                      ? 'Online'
-                      : 'Offline'
-                    : m.online_status,
-                  m.run_state,
-                  admin && m.sync_enabled === false ? 'Sync disabled' : '',
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </small>
+              <div className="read-status">
+                <State value={connection(m)} />
+                {words(m.run_status || m.run_state)}{' '}
+                {m.active_breakdown_count > 0 && <Faults m={m} allowed={admin || manager} />}
+              </div>
               <div className="owner">
                 <Building2 />
                 {customer(m.customer)?.name ||
@@ -889,47 +580,150 @@ function Grid({ units }) {
             </section>
           </article>
         )
-      })}
-    </div>
+      }}
+    </PagedList>
   ) : (
     <Empty text="No machines" />
   )
 }
-function Options({ items }) {
+function optionsFor(items) {
   return items.map((x) => (
     <option key={x.id} value={x.id}>
       {x.name}
     </option>
   ))
 }
-function Machines() {
+function SettingsDirectory() {
+  return (
+    <>
+      <Head title="Settings" />
+      <div className="card setup-links">
+        {setupLinks.map(([key, name, Icon]) => (
+          <Link key={key} to={'/' + key}>
+            <Icon />
+            {name}
+            <ChevronRight />
+          </Link>
+        ))}
+      </div>
+    </>
+  )
+}
+function MaintenanceDirectory() {
+  const { machines, customer, load, tell } = useApp()
+  const [q, set] = useState('')
+  const active = machines.filter((m) => !m.status || m.status === 'ACTIVE')
+  const known = active.every((m) => m.overdue_maintenance_count != null)
+  const items = active
+    .filter((m) => match(q, m.code, m.nickname, m.modelName, customer(m.customer)?.name))
+    .sort((a, b) => (b.overdue_maintenance_count || 0) - (a.overdue_maintenance_count || 0))
+  return (
+    <>
+      <Head title="Maintenance">
+        <Button icon={RefreshCw} onClick={() => load().catch((e) => tell(e.message))}>
+          Refresh
+        </Button>
+      </Head>
+      <div className="tools">
+        <SearchField value={q} set={set} placeholder="Search machines or customers" />
+      </div>
+      <div className="card">
+        <Table
+          caption="Machine maintenance"
+          items={items}
+          columns={[
+            [
+              'Machine',
+              (m) => (
+                <Link to={'/machines/' + m.id + '?tab=maintenance'}>{m.nickname || m.code}</Link>
+              ),
+            ],
+            ['Customer', (m) => customer(m.customer)?.name || 'Unassigned'],
+            ...(active.some((m) => m.installation?.warranty_end)
+              ? [
+                  [
+                    'Warranty',
+                    (m) => warranty(m.installation, new Date().toLocaleDateString('sv-SE')) || '—',
+                  ],
+                ]
+              : []),
+            ...(known ? [['Overdue', (m) => m.overdue_maintenance_count]] : []),
+            [
+              'Service records',
+              (m) => (
+                <Link className="text-link" to={'/machines/' + m.id + '?tab=maintenance'}>
+                  View maintenance <ChevronRight />
+                </Link>
+              ),
+            ],
+          ]}
+        />
+      </div>
+    </>
+  )
+}
+function Machines({ monitor = false }) {
   const { machines, customers, model, series, families, edit, admin, manager, load, tell } =
     useApp()
-  const [q, search] = useState(''),
-    [tab, filter] = useState('all'),
-    [family, pick] = useState('')
+  const [params, change] = useSearchParams(),
+    q = params.get('q') || '',
+    tab = params.get('access') || 'all',
+    family = params.get('series') || '',
+    owner = params.get('customer') || '',
+    search = (v) => choose('q', v),
+    filter = (v) => choose('access', v),
+    pick = (v) => choose('series', v),
+    status = params.get('state') || '',
+    grid = params.get('view') === 'grid'
+  function choose(k, v) {
+    const p = new URLSearchParams(params)
+    if (v) p.set(k, v)
+    else p.delete(k)
+    change(p, { replace: true })
+  }
   const units = machines.filter(
     (m) =>
+      (!monitor || !m.status || m.status === 'ACTIVE') &&
+      (!owner || m.customer === owner) &&
+      (!status ||
+        status === connection(m) ||
+        (status === 'Faults' && m.active_breakdown_count > 0) ||
+        (status === 'Failed' && m.sync_status === 'FAILED') ||
+        status === words(m.run_status || m.run_state)) &&
       (!family || model(m.model).series === family) &&
       match(
         q,
         m.code,
         m.nickname,
+        m.modelName,
+        m.installation?.location,
         model(m.model).name,
         series(model(m.model).series),
         get(customers, m.customer)?.name,
       ) &&
-      (tab === 'all' || !!m.customer === (tab === 'assigned')),
+      (tab === 'all' ||
+        (tab === 'review'
+          ? !m.model_id || !registerable(model(m.model))
+          : tab === 'warranty'
+            ? ['Expired', 'Expires soon'].includes(
+                warranty(m.installation, new Date().toLocaleDateString('sv-SE')),
+              )
+            : m.status === tab)),
   )
   return (
     <>
-      <Head title="Machines">
+      <Head title={monitor ? 'Fleet Monitor' : 'Machines'}>
         <IconBtn
           icon={RefreshCw}
           label="Refresh machines"
           onClick={() => load().catch((e) => tell(e.message))}
         />
-        {admin && (
+        {monitor && (
+          <Link className="btn" to="/events">
+            <ArrowUpRight /> View events
+          </Link>
+        )}
+        {admin && !monitor && (
           <Button primary icon={Plus} onClick={() => edit('machines')}>
             Add machine
           </Button>
@@ -940,50 +734,149 @@ function Machines() {
           </Button>
         )}
       </Head>
-      <div className="tools">
-        <Tabs
-          items={[
-            ['all', 'All', machines.length],
-            ['assigned', 'Assigned'],
-            ['free', 'Available'],
-          ]}
-          value={tab}
-          set={filter}
-        />
-        <select aria-label="Series" value={family} onChange={(e) => pick(e.target.value)}>
+      <div className="tools machine-filters">
+        {!monitor && (
+          <Tabs
+            items={[
+              ['all', 'All', machines.length],
+              ['ACTIVE', 'Active'],
+              ['DEACTIVATED', 'Inactive'],
+              ['review', 'Needs review'],
+              ...(machines.some((m) => m.installation?.warranty_end)
+                ? [['warranty', 'Warranty due']]
+                : []),
+            ]}
+            value={tab}
+            set={filter}
+          />
+        )}
+        {admin && (
+          <Select
+            value={owner}
+            aria-label="Customer"
+            onChange={(e) => choose('customer', e.target.value)}
+          >
+            <option value="">All customers</option>
+            {optionsFor(customers)}
+          </Select>
+        )}
+        <Select
+          aria-label="Machine condition"
+          value={status}
+          onChange={(e) => choose('state', e.target.value)}
+        >
+          <option value="">All conditions</option>
+          {[
+            'Online',
+            'Offline',
+            'Stale',
+            'Faults',
+            'Failed',
+            ...new Set(
+              machines
+                .map((m) => words(m.run_status || m.run_state))
+                .filter((s) => s !== 'Unknown'),
+            ),
+          ].map((o) => (
+            <option value={o} key={o}>
+              {{
+                Stale: 'Outdated data',
+                Failed: 'Sync failed',
+                Faults: 'Active breakdowns',
+              }[o] || o}
+            </option>
+          ))}
+        </Select>
+        <Select aria-label="Series" value={family} onChange={(e) => pick(e.target.value)}>
           <option value="">All series</option>
-          <Options items={families} />
-        </select>
+          {optionsFor(families)}
+        </Select>
         <SearchField value={q} set={search} placeholder="Search machines" />
+        {(owner || family || status || q || tab !== 'all') && (
+          <Button onClick={() => change(grid ? { view: 'grid' } : {}, { replace: true })}>
+            Clear filters
+          </Button>
+        )}
+        <IconBtn
+          icon={grid ? List : LayoutGrid}
+          label={grid ? 'List view' : 'Card view'}
+          onClick={() => choose('view', grid ? '' : 'grid')}
+        />
       </div>
-      <Grid units={units} />
+      {grid ? (
+        <Grid units={units} />
+      ) : (
+        <div className="card">
+          <Directory units={units} />
+        </div>
+      )}
       {manager && <UsersList />}
     </>
   )
 }
 function Finder() {
-  const { customers, machines, model, open } = useApp()
+  const { customers, machines, model, open, admin } = useApp()
   const [q, set] = useState('')
   useEffect(() => {
     document.querySelector('dialog input')?.focus()
   }, [])
   const close = () => open(null)
   const items = [
-    ...customers.map((c) => [c.name, c.email, '/customers/' + c.id]),
-    ...machines.map((m) => [m.code, model(m.model).name, '/machines/' + m.id]),
+    ...customers.map((c) => [
+      c.name,
+      'Customer · ' + (c.email || c.person || c.name),
+      '/customers/' + c.id,
+    ]),
+    ...machines.map((m) => [
+      m.nickname || m.code,
+      [m.code, model(m.model).name].join(' · '),
+      '/machines/' + m.id,
+    ]),
   ]
   const results = items.filter((row) => match(q, ...row.slice(0, 2)))
   return (
-    <Drawer title="Search" close={close}>
-      <section className="fields finder-results">
-        <SearchField value={q} set={set} placeholder="Customers and machines" />
-        {results.map(([title, desc, to]) => (
-          <Link key={to} className="between" to={to} onClick={close}>
-            <b>{title}</b>
-            <small>{desc}</small>
-          </Link>
-        ))}
-        {!results.length && <Empty />}
+    <Drawer title="Search workspace" kind="command" close={close}>
+      <section
+        className="fields finder-results"
+        onKeyDown={(e) => {
+          const links = [...e.currentTarget.querySelectorAll('a')]
+          if (e.key === 'Enter' && e.target.tagName === 'INPUT') {
+            e.preventDefault()
+            links[0]?.click()
+          }
+          if (links.length && ['ArrowUp', 'ArrowDown'].includes(e.key)) {
+            e.preventDefault()
+            const index = links.indexOf(e.target)
+            links[
+              index < 0
+                ? e.key === 'ArrowDown'
+                  ? 0
+                  : links.length - 1
+                : (index + (e.key === 'ArrowDown' ? 1 : -1) + links.length) % links.length
+            ].focus()
+          }
+        }}
+      >
+        <SearchField
+          value={q}
+          set={set}
+          placeholder={admin ? 'Customers and machines' : 'Search machines'}
+        />
+        {['customers', 'machines'].map((group) => {
+          const entries = results.filter(([, , to]) => to.startsWith('/' + group + '/'))
+          return entries.length ? (
+            <React.Fragment key={group}>
+              <h3>{pretty(group)}</h3>
+              {entries.map(([title, desc, to]) => (
+                <Link key={to} className="between" to={to} onClick={close}>
+                  <b>{title}</b>
+                  <small>{desc}</small>
+                </Link>
+              ))}
+            </React.Fragment>
+          ) : null
+        })}
+        {!results.length && <Empty text="No matching customers or machines" />}
       </section>
     </Drawer>
   )
@@ -997,8 +890,10 @@ function PasswordChoice({ existing }) {
   async function generate() {
     try {
       set(
-        Array.from(crypto.getRandomValues(new Uint32Array(3)), (n) =>
-          String(10000000 + (n % 90000000)),
+        Array.from({ length: 3 }, () =>
+          Array.from(crypto.getRandomValues(new Uint8Array(12)), (v) =>
+            v.toString(16).padStart(2, '0'),
+          ).join(''),
         ),
       )
       fail('')
@@ -1023,7 +918,6 @@ function PasswordChoice({ existing }) {
           name="password"
           type={show ? 'text' : 'password'}
           minLength={8}
-
           placeholder={existing ? 'Leave blank to keep current' : 'At least 8 characters'}
           value={value}
           onChange={(e) => {
@@ -1047,6 +941,9 @@ function PasswordChoice({ existing }) {
           }}
         />
       </div>
+      <small>
+        Use at least 8 characters. {existing ? 'Leave blank to keep the current password.' : ''}
+      </small>
       {choices.length > 0 && (
         <div className="choices">
           {choices.map((n) => (
@@ -1078,16 +975,6 @@ function upload(file) {
     reader.readAsDataURL(file)
   })
 }
-const modules = [
-  'PRODUCTION',
-  'RECIPES',
-  'PLANNING',
-  'MAINTENANCE',
-  'ENERGY',
-  'BREAKDOWNS',
-  'MANUALS',
-  'REPORTS_EXPORT',
-]
 const pretty = (s) =>
   String(s)
     .replaceAll('_', ' ')
@@ -1125,14 +1012,25 @@ function Data({ data }) {
       <Empty text="No records" />
     )
   const fields = Object.entries(data).filter(
-    ([k]) => safe(k) && !['pagination', 'id', 'machine_id', 'tenant_id'].includes(k),
+    ([k]) =>
+      safe(k) &&
+      ![
+        'report',
+        'previous_service_id',
+        'object_path',
+        'download_url',
+        'pagination',
+        'id',
+        'machine_id',
+        'tenant_id',
+      ].includes(k),
   )
   return (
     <div className="values">
       {fields.map(([k, v]) => (
         <div key={k} className={typeof v === 'object' && v ? 'wide' : ''}>
           <small>{detailLabel(k)}</small>
-          {show(v)}
+          {k.endsWith('_sec') ? duration(v) : show(v)}
         </div>
       ))}
     </div>
@@ -1144,10 +1042,10 @@ function Remote({ path, children, all = false }) {
     [retry, again] = useState(0)
   useEffect(() => {
     let active = true
-    set(null)
+    set((prev) => (prev?.path === path ? prev : null))
     ;(all ? list(path) : api(path))
       .then((value) => {
-        if (active) set({ value })
+        if (active) set({ value, path })
       })
       .catch((e) => {
         if (active) set({ error: e.message })
@@ -1156,7 +1054,12 @@ function Remote({ path, children, all = false }) {
       active = false
     }
   }, [path, retry, revision, all])
-  if (!result) return <small>Loading…</small>
+  if (!result || (!result.error && result.path !== path))
+    return (
+      <div className="loading" role="status">
+        Loading…
+      </div>
+    )
   if (result.error)
     return (
       <div role="alert">
@@ -1165,56 +1068,94 @@ function Remote({ path, children, all = false }) {
     )
   return children ? children(result.value) : <Data data={result.value} />
 }
-function Report({ path, detail = false }) {
-  const [page, set] = useState(1)
+function Report({ path, compact = false, ...options }) {
+  const query = path + (path.includes('?') ? '&' : '?') + (compact ? '' : 'page_size=50&') + 'page='
   return (
-    <Remote path={path + (path.includes('?') ? '&' : '?') + 'page=' + page}>
-      {(d) => {
-        const p = d.pagination
-        return (
-          <>
-            {detail ? <Sections value={d} render={show} heading="Summary" /> : <Data data={d} />}
-            {p && (
-              <footer>
-                <Button disabled={page === 1} onClick={() => set(page - 1)}>
-                  Previous
-                </Button>
-                Page {page}
-                <Button
-                  disabled={
-                    !(
-                      p.has_next ??
-                      p.has_more ??
-                      page <
-                        (p.total_pages ??
-                          Math.ceil((p.total ?? p.total_count) / (p.page_size || 20)))
-                    )
-                  }
-                  onClick={() => set(page + 1)}
-                >
-                  Next
-                </Button>
-              </footer>
-            )}
-          </>
-        )
-      }}
+    <Remote path={query + '1'}>
+      {(data) => (
+        <ReportRows key={query} initial={data} query={query} compact={compact} {...options} />
+      )}
     </Remote>
+  )
+}
+
+function ReportRows({ initial, query, compact, detail, moduleName, events, global, breakdowns }) {
+  const { machine, customer, admin, tell } = useApp()
+  const field = Array.isArray(initial.history) ? 'history' : 'data'
+  const [batch, setBatch] = useState(null)
+  const first = initial[field] || []
+  // A background refresh of the same leading records must not discard later pages.
+  const unchanged =
+    batch &&
+    batch.initial.pagination?.total === initial.pagination?.total &&
+    first.length === batch.initial[field]?.length &&
+    first.every((r, i) => r.id && r.id === batch.initial[field][i]?.id)
+  const active = batch?.initial === initial || unchanged ? batch : null
+  const items =
+    active && active.initial !== initial
+      ? first.concat(active.items.slice(first.length))
+      : (active?.items ?? first)
+  const page = active?.page ?? 1
+  const metadata = active?.pagination ?? initial.pagination
+  const total = compact ? items.length : (metadata?.total ?? metadata?.total_count ?? items.length)
+  async function load() {
+    setBatch({ initial, items, page, busy: true, pagination: metadata })
+    try {
+      const result = await api(query + (page + 1))
+      const more = result[field]
+      if (!more?.length || (more[0].id && more[0].id === first[0]?.id))
+        throw Error('Unable to retrieve the next records.')
+      setBatch({
+        initial,
+        items: items.concat(more),
+        page: page + 1,
+        pagination: result.pagination,
+      })
+    } catch (e) {
+      setBatch({ initial, items, page, error: e.message, pagination: metadata })
+    }
+  }
+  const result = active ? { ...initial, [field]: items } : initial
+  return (
+    <ReportPage.Provider
+      value={{
+        items,
+        total,
+        more: total > items.length,
+        load,
+        busy: active?.busy,
+        error: active?.error,
+      }}
+    >
+      {events ? (
+        <EventLog
+          lookup={machine}
+          customer={customer}
+          result={result}
+          render={show}
+          global={global}
+          breakdowns={breakdowns}
+          download={admin ? (id) => download(id).catch((e) => tell(e.message)) : null}
+        />
+      ) : detail ? (
+        <Sections value={result} moduleName={moduleName} render={show} heading="Summary" />
+      ) : (
+        <Data data={result} />
+      )}
+    </ReportPage.Provider>
   )
 }
 function Actions({ type, item, canDelete = false }) {
   const { edit, remove } = useApp()
+  const name = item.name || item.title || item.planned_recipe_name || labels[type]
   return (
-    <div className="buttons">
-      <IconBtn icon={Pencil} label={'Edit ' + labels[type]} onClick={() => edit(type, item)} />
-      {canDelete && (
-        <IconBtn
-          icon={Trash2}
-          label={'Delete ' + labels[type]}
-          onClick={() => remove(type, item)}
-        />
-      )}
-    </div>
+    <ActionMenu
+      label={'Actions for ' + name}
+      items={[
+        ['Edit ' + labels[type], Pencil, () => edit(type, item)],
+        ...(canDelete ? [['Delete ' + labels[type], Trash2, () => remove(type, item), true]] : []),
+      ]}
+    />
   )
 }
 function UsersList({ buyer }) {
@@ -1224,7 +1165,7 @@ function UsersList({ buyer }) {
       <div className="between">
         <h2>{buyer ? 'Access management' : 'Users'}</h2>
         {buyer && (
-          <Button icon={Plus} onClick={() => edit('users', { tenant_id: buyer })}>
+          <Button primary icon={Plus} onClick={() => edit('users', { tenant_id: buyer })}>
             Add user
           </Button>
         )}
@@ -1232,26 +1173,34 @@ function UsersList({ buyer }) {
       <Remote path={'client/users' + (buyer ? '?tenant_id=' + buyer : '')}>
         {(d) =>
           rows(d).length ? (
-            rows(d).map((u) => (
-              <div className="item access-row" key={u.id}>
-                <div className="grow">
-                  <b>{u.name}</b>
-                  <small>
-                    {u.username || u.email} · {pretty(u.role)}
-                  </small>
+            <PagedList items={rows(d)} label="Users">
+              {(u) => (
+                <div className="item access-row" key={u.id}>
+                  <div className="grow">
+                    <b>{u.name}</b>
+                    <small>
+                      {u.username || u.email} · {scopeLabel(u.role)}
+                    </small>
+                  </div>
+                  {u.role === 'CLIENT_ADMIN' && <small>All customer machines</small>}
+                  {u.role === 'CLIENT_USER' && (
+                    <Button
+                      onClick={() =>
+                        edit('permissions', {
+                          ...u,
+                          tenant_id: buyer || u.tenant_id,
+                        })
+                      }
+                    >
+                      Manage access
+                    </Button>
+                  )}
+                  {(u.role === 'CLIENT_USER' || (admin && u.role === 'CLIENT_ADMIN')) && (
+                    <Actions type="users" item={u} canDelete />
+                  )}
                 </div>
-                {u.role === 'CLIENT_USER' && (
-                  <Button
-                    onClick={() => edit('permissions', { ...u, tenant_id: buyer || u.tenant_id })}
-                  >
-                    Access
-                  </Button>
-                )}
-                {(u.role === 'CLIENT_USER' || (admin && u.role === 'CLIENT_ADMIN')) && (
-                  <Actions type="users" item={u} canDelete />
-                )}
-              </div>
-            ))
+              )}
+            </PagedList>
           ) : (
             <Empty text="No users" />
           )
@@ -1261,91 +1210,22 @@ function UsersList({ buyer }) {
   )
 }
 function Customer() {
-  const { customer, machines, edit } = useApp(),
-    { id } = useParams(),
-    c = customer(id)
-  const [params] = useSearchParams()
-  const current = params.get('tab') === 'users' ? 'users' : 'machines'
-  const units = machines.filter((m) => m.customer === id)
-  if (!c) return <Empty text="Customer not found" />
-  return (
-    <>
-      <Head title={c.name}>
-        <Button icon={Pencil} onClick={() => edit('customers', c)}>
-          Edit customer
-        </Button>
-        <Button primary icon={Plus} onClick={() => edit('machines', { customer: id })}>
-          Add machine
-        </Button>
-      </Head>
-      <section className="card identity-card">
-        <Remote path={'admin/buyers/' + id}>
-          {(d) => {
-            const b = d.tenant || d.buyer || d.data || d,
-              email = b.contact_email ?? c.email,
-              phone = b.contact_phone ?? c.phone
-            return (
-              <div className="identity-details buyer-summary">
-                <div className="lead">
-                  <Avatar item={c} />
-                  <div>
-                    <small>Primary contact</small>
-                    <b>{b.contact_name || c.person || '—'}</b>
-                  </div>
-                </div>
-                <div>
-                  <small>Company email</small>
-                  {email ? <a href={'mailto:' + email}>{email}</a> : '—'}
-                </div>
-                <div>
-                  <small>Phone</small>
-                  {phone ? <a href={'tel:' + phone}>{phone}</a> : '—'}
-                </div>
-                <div>
-                  <small>Account</small>
-                  <Status active={b.is_active ?? c.active} />
-                </div>
-              </div>
-            )
-          }}
-        </Remote>
-        <DetailNav tabs={['machines', 'users']} current={current} count={units.length} />
-      </section>
-      <div className="customer-content">
-        {current === 'users' ? <UsersList buyer={id} /> : <Grid units={units} />}
-      </div>
-    </>
-  )
+  return <CustomerPage app={useApp()} {...{ Head, Directory, UsersList }} />
+}
+function Library(props) {
+  return <Knowledge {...props} app={useApp()} Head={Head} Remote={Remote} />
 }
 function Catalogue() {
-  const { families, models } = useApp()
+  const { models, machines, edit, catalogueSeries, load } = useApp()
   return (
-    <>
-      <Head title="Catalogue" />
-      <div className="catalogue-grid">
-        {families.map((s) => (
-          <section className="card collection" key={s.id}>
-            <div className="between">
-              <h2>{s.name}</h2>
-            </div>
-            {models
-              .filter((p) => p.series === s.id)
-              .map((p) => (
-                <details className="entry" key={p.id}>
-                  <summary>
-                    {p.name} <ChevronDown />
-                  </summary>
-                  <Data data={p.specs || p} />
-                </details>
-              ))}
-          </section>
-        ))}
-      </div>
-      {!models.length && <Empty text="No models" />}
-    </>
+    <ModelDirectory
+      Resources={Library}
+      {...{ models, machines, edit, Head, Data, catalogueSeries, load }}
+    />
   )
 }
 const routes = {
+  catalogue: 'admin/machine-models',
   fleet: 'admin/fleet/overview',
   events: 'admin/events',
   documents: 'admin/documents',
@@ -1357,13 +1237,166 @@ const routes = {
   machines: 'admin/machines',
   password: 'auth/change-password',
 }
+function Events({ m, breakdowns = false, compact = false }) {
+  const { machines, customers } = useApp()
+  const [params, change] = useSearchParams()
+  const [filtersOpen, showFilters] = useState(false)
+  const [values, set] = useState(() => ({
+    active_only: breakdowns && (!m || params.get('active') === 'true') ? 'true' : '',
+    tenant_id: !m ? params.get('tenant_id') || '' : '',
+  }))
+  const options = {
+    ...values,
+    ...(m ? { machine_id: m.id } : {}),
+    ...(breakdowns ? { event_type: 'BREAKDOWN' } : {}),
+  }
+  const rangeError = values.from && values.to && values.from > values.to
+  const q = new URLSearchParams(
+    Object.entries(options)
+      .filter(([, v]) => v)
+      .map(([k, v]) => [k, ['from', 'to'].includes(k) ? new Date(v).toISOString() : v]),
+  )
+  if (compact) q.set('page_size', '5')
+  const path = (breakdowns && m ? 'machines/' + m.id + '/breakdowns' : 'admin/events') + '?' + q
+  function update(key, v) {
+    set({
+      ...values,
+      [key]: v,
+      ...(key === 'tenant_id' ? { machine_id: '' } : {}),
+    })
+  }
+  const select = (k, name, choices) => (
+    <Select aria-label={name} value={values[k] || ''} onChange={(e) => update(k, e.target.value)}>
+      <option value="">{name}</option>
+      {choices.map(([id, label]) => (
+        <option key={id} value={id}>
+          {label}
+        </option>
+      ))}
+    </Select>
+  )
+  return (
+    <div className="stack">
+      {!compact && (
+        <div className="filter-group">
+          <Button
+            className="filter-toggle"
+            icon={Filter}
+            aria-expanded={filtersOpen}
+            aria-controls="log-filters"
+            onClick={() => showFilters(!filtersOpen)}
+          >
+            {filtersOpen ? 'Hide filters' : 'Filters'}
+            {Object.values(values).some(Boolean)
+              ? ' · ' + Object.values(values).filter(Boolean).length
+              : ''}
+          </Button>
+          <div id="log-filters" className={'tools event-filters' + (filtersOpen ? ' open' : '')}>
+            {select('active_only', 'All statuses', [['true', 'Active only']])}
+            {!m &&
+              select(
+                'tenant_id',
+                'All customers',
+                customers.map((c) => [c.id, c.name]),
+              )}
+            {!m &&
+              select(
+                'machine_id',
+                'All machines',
+                machines
+                  .filter((x) => !values.tenant_id || x.customer === values.tenant_id)
+                  .map((x) => [x.id, x.nickname ? x.nickname + ' · ' + x.code : x.code]),
+              )}
+            {!breakdowns &&
+              select(
+                'event_type',
+                'All events',
+                ['START', 'STOP', 'ALARM', 'BREAKDOWN'].map((v) => [v, words(v)]),
+              )}
+            {select(
+              'severity',
+              'All severities',
+              ['CRITICAL', 'WARNING', 'INFO'].map((v) => [v, words(v)]),
+            )}
+            <div className="sc-range">
+              {['from', 'to'].map((k) => (
+                <label key={k}>
+                  {pretty(k)}
+                  <DatePicker
+                    type="datetime-local"
+                    value={values[k] || ''}
+                    onChange={(e) => update(k, e.target.value)}
+                  />
+                </label>
+              ))}
+            </div>
+            <Button
+              onClick={() => {
+                set({})
+                if (params.has('tenant_id') || params.has('active')) {
+                  const p = new URLSearchParams(params)
+                  p.delete('tenant_id')
+                  p.delete('active')
+                  change(p, { replace: true })
+                }
+              }}
+            >
+              Clear filters
+            </Button>
+          </div>
+        </div>
+      )}
+      {rangeError ? (
+        <p role="alert">Choose an end time after the start time.</p>
+      ) : (
+        <Report
+          key={path}
+          events
+          compact={compact}
+          global={!m}
+          breakdowns={breakdowns}
+          path={path}
+        />
+      )}
+    </div>
+  )
+}
 function Area({ type }) {
-  const { edit, machines, models } = useApp()
-  const [filter, set] = useState(''),
-    [event, change] = useState('')
+  const { edit, machines, models, load, tell } = useApp()
+  const [filter, set] = useState('')
   const path = routes[type],
     title = sections.find(([k]) => k === type)[1]
-  const collection = ['documents', 'connections', 'mappings'].includes(type)
+  const collection = ['connections', 'mappings'].includes(type)
+  if (['fleet', 'events', 'breakdowns'].includes(type))
+    return (
+      <>
+        <Head title={title}>
+          <Button icon={RefreshCw} onClick={() => load().catch((e) => tell(e.message))}>
+            Refresh
+          </Button>
+        </Head>
+        {type === 'fleet' ? (
+          <div className="stack">
+            <Remote path={path}>
+              {(d) => (
+                <Fleet data={d} units={machines}>
+                  {(affected) => <Directory units={affected} />}
+                </Fleet>
+              )}
+            </Remote>
+            <div className="section-title">
+              <h2>Recent events</h2>
+              <Link to="/events">
+                View events <ChevronRight />
+              </Link>
+            </div>
+            <Events compact />
+          </div>
+        ) : (
+          <Events key={type} breakdowns={type === 'breakdowns'} />
+        )}
+      </>
+    )
   return (
     <>
       <Head title={title}>
@@ -1374,7 +1407,11 @@ function Area({ type }) {
             onClick={() =>
               edit(
                 type,
-                filter ? { [type === 'mappings' ? 'model_id' : 'machine_id']: filter } : {},
+                filter
+                  ? {
+                      [type === 'mappings' ? 'model_id' : 'machine_id']: filter,
+                    }
+                  : {},
               )
             }
           >
@@ -1382,34 +1419,19 @@ function Area({ type }) {
           </Button>
         )}
       </Head>
-      {['events', 'documents', 'mappings'].includes(type) && (
+      {type === 'mappings' && (
         <div className="tools">
-          <select aria-label="Filter" value={filter} onChange={(e) => set(e.target.value)}>
+          <Select aria-label="Filter" value={filter} onChange={(e) => set(e.target.value)}>
             <option value="">All {type === 'mappings' ? 'models' : 'machines'}</option>
             {(type === 'mappings' ? models : machines).map((m) => (
               <option key={m.id} value={m.id}>
                 {m.code || m.name}
               </option>
             ))}
-          </select>
-          {type === 'events' && <SearchField placeholder="Event type" value={event} set={change} />}
+          </Select>
         </div>
       )}
       <section className="card live">
-        {type === 'fleet' && <Remote path={path} />}
-        {type === 'events' && (
-          <Report
-            key={filter + event}
-            path={
-              path +
-              '?' +
-              new URLSearchParams({
-                ...(filter && { machine_id: filter }),
-                ...(event && { event_type: event.toUpperCase() }),
-              })
-            }
-          />
-        )}
         {type === 'contact' && (
           <Remote path={path}>
             {(r) => {
@@ -1422,7 +1444,7 @@ function Area({ type }) {
                       Edit details
                     </Button>
                   </div>
-                  <Data data={c} />
+                  <Contact info={c} />
                 </>
               )
             }}
@@ -1450,72 +1472,119 @@ async function download(id) {
   a.click()
 }
 function Records({ path, type, machineId }) {
-  const { machine, tell } = useApp()
+  const { machine, recordRevision } = useApp()
+  const [term, search] = useState('')
   return (
-    <Remote path={path} all={!['connections', 'mappings'].includes(type)}>
+    <Remote key={recordRevision} path={path} all={!['connections', 'mappings'].includes(type)}>
       {(r) => {
-        const items = rows(r)
-        return items.length ? (
-          items.map((v, i) => {
-            const item = {
-              ...v,
-              machine_id: v.machine_id || machineId,
-              id: v.record_id || v.id || v.plan_id || v.maintenance_id,
-            }
-            return (
-              <div className="item resource-row" key={item.id || i}>
-                <details className="grow">
-                  <summary>
-                    <b>
-                      {v.title || v.planned_recipe_name || v.name || v.raw_tag_key || pretty(type)}{' '}
-                      <ChevronDown />
-                    </b>
-                    <small>
-                      {[
-                        machine(v.machine_id)?.code,
-                        v.plan_date,
-                        v.record_type,
-                        v.doc_type,
-                        v.canonical_field,
-                        v.org_id,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </small>
-                  </summary>
-                  <Data data={v} />
-                </details>
-                {type === 'documents' &&
-                  (v.file_url ||
-                    v.file_path ||
-                    v.has_file ||
-                    v.has_pdf ||
-                    v.pdf_path ||
-                    v.file_size ||
-                    v.file_bucket ||
-                    v.download_url ||
-                    v.storage_path ||
-                    v.file_name ||
-                    v.file_key ||
-                    v.pdf_url ||
-                    v.content_type === 'application/pdf') && (
-                    <IconBtn
-                      label="Download PDF"
-                      icon={Download}
-                      onClick={() => download(v.id).catch((e) => tell(e.message))}
-                    />
-                  )}
-                {item.id &&
-                  (type === 'mappings' ? (
-                    <DeleteMapping item={item} />
-                  ) : (
-                    <Actions type={type} item={item} canDelete={type !== 'connections'} />
-                  ))}
-              </div>
-            )
-          })
-        ) : (
-          <Empty text="No records" />
+        const items = rows(r).filter((v) =>
+          match(
+            term,
+            v.title,
+            v.name,
+            v.planned_recipe_name,
+            v.canonical_field,
+            v.profile_name,
+            v.raw_tag_key,
+            v.record_type,
+            v.doc_type,
+            v.model,
+            v.is_general ? 'general' : '',
+            v.doc_type ? (v.published === false ? 'draft' : 'published') : '',
+            v.fault_code,
+            v.org_id,
+            machine(v.machine_id)?.code,
+          ),
+        )
+        return (
+          <>
+            <SearchField value={term} set={search} placeholder={'Search ' + type} />
+            {items.length ? (
+              <PagedList items={items} label={type} resetKey={path + term}>
+                {(v, i) => {
+                  const item = {
+                    ...v,
+                    machine_id: v.machine_id || machineId,
+                    id: v.record_id || v.id || v.plan_id || v.maintenance_id,
+                  }
+                  return (
+                    <div className="item resource-row" key={item.id || i}>
+                      <details className="grow">
+                        <summary>
+                          <b>
+                            {v.title ||
+                              v.planned_recipe_name ||
+                              v.name ||
+                              v.raw_tag_key ||
+                              pretty(type)}{' '}
+                            <ChevronDown />
+                          </b>
+                          <small>
+                            {[
+                              machine(v.machine_id)?.code,
+                              v.plan_date,
+                              v.record_type &&
+                                (v.record_type === 'COMPLETED_EVENT'
+                                  ? !v.completed_at || Date.parse(v.completed_at) > Date.now()
+                                    ? 'Check completion date'
+                                    : null
+                                  : v.record_type === 'DUE' &&
+                                      (Date.parse(v.due_at) < Date.now() ||
+                                        (v.due_running_hours != null &&
+                                          machine(v.machine_id)?.installation?.running_hours >=
+                                            v.due_running_hours))
+                                    ? 'Overdue'
+                                    : pretty(v.record_type)),
+                              v.variance != null &&
+                                'Variance ' + (v.variance > 0 ? '+' : '') + v.variance,
+                              v.due_running_hours != null &&
+                                'Due at ' + v.due_running_hours + ' hr',
+                              v.planned_quantity != null && 'Planned ' + v.planned_quantity,
+                              v.actual_quantity != null && 'Actual ' + v.actual_quantity,
+                              v.due_date,
+                              v.technician,
+                              v.repeat_days && 'Every ' + v.repeat_days + ' days',
+                              v.due_at && 'Due ' + localTime(v.due_at),
+                              v.due_datetime && localTime(v.due_datetime),
+                              v.completed_at && 'Completed ' + localTime(v.completed_at),
+                              v.archived && 'Archived after transfer',
+                              v.fault_code,
+                              typeof v.is_active === 'boolean' &&
+                                (v.is_active ? 'Active' : 'Inactive'),
+                              v.profile_name,
+                              v.canonical_field,
+                              v.org_id,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </small>
+                        </summary>
+                        {v.report && (
+                          <MediaPreview
+                            variant="card"
+                            title="Service report"
+                            stored={v.report}
+                            src={v.report.url}
+                            name={v.report.name}
+                          />
+                        )}
+                        <Data data={v} />
+                      </details>
+                      {item.id &&
+                        !v.archived &&
+                        (type === 'mappings' ? (
+                          <DeleteMapping item={item} />
+                        ) : (
+                          <Actions type={type} item={item} canDelete={type !== 'connections'} />
+                        ))}
+                    </div>
+                  )
+                }}
+              </PagedList>
+            ) : (
+              <Empty text={'No ' + type + ' records in this view.'} />
+            )}
+          </>
         )
       }}
     </Remote>
@@ -1540,7 +1609,7 @@ function Account() {
             name: user.name,
             username: user.username,
             email: user.email,
-            role: pretty(user.role),
+            role: scopeLabel(user.role),
             phone: user.phone,
           }}
         />
@@ -1552,8 +1621,6 @@ function MachineSummary({ m, tabs, current }) {
   const { customer, model, admin } = useApp(),
     owner = customer(m.customer),
     p = model(m.model)
-  const online = m.is_online ?? m.online
-  const connection = typeof online === 'boolean' ? (online ? 'Online' : 'Offline') : m.online_status
   return (
     <section className="card identity-card">
       <div className="identity-details">
@@ -1562,7 +1629,7 @@ function MachineSummary({ m, tabs, current }) {
           <div>
             <small>{p.series === 'Other' ? 'Model' : p.series}</small>
             <b>{p.name}</b>
-            {m.nickname && <small>{m.nickname}</small>}
+            <small>{m.code}</small>
           </div>
         </div>
         {admin && (
@@ -1580,24 +1647,26 @@ function MachineSummary({ m, tabs, current }) {
         )}
         <div>
           <small>Connection</small>
-          {connection ? (
-            <span
-              className={'badge ' + (String(connection).toLowerCase() === 'online' ? 'green' : '')}
-            >
-              {pretty(connection)}
-            </span>
-          ) : (
-            '—'
-          )}
+          <State value={connection(m)} />
         </div>
         <div>
-          <small>Machine state</small>
-          {pretty(m.run_state || m.status || '—')}
+          <small>Operation</small>
+          {words(m.run_status || m.run_state)}
         </div>
+        {tabs.includes('breakdowns') && (
+          <div>
+            <small>Breakdowns</small>
+            <Faults m={m} />
+          </div>
+        )}
         {admin && typeof m.sync_enabled === 'boolean' && (
           <div>
             <small>Auto sync</small>
-            {m.sync_enabled ? 'Enabled' : 'Disabled'}
+            {m.sync_enabled && m.telemetry_mode === 'SIMULATED'
+              ? 'Simulated'
+              : m.sync_enabled && m.telemetry_mode === 'LIVE'
+                ? 'CORVINA'
+                : 'Disabled'}
           </div>
         )}
       </div>
@@ -1606,10 +1675,10 @@ function MachineSummary({ m, tabs, current }) {
   )
 }
 function Machine() {
-  const { admin, manager, machine, edit, permissions } = useApp(),
+  const { admin, manager, machine, edit, permissions, load, tell } = useApp(),
     { id } = useParams(),
     m = machine(id)
-  const [params, query] = useSearchParams(),
+  const [params] = useSearchParams(),
     tab = params.get('tab') || 'overview'
   if (!m) return <Empty text="Machine not found" />
   const allowed = Array.isArray(permissions)
@@ -1617,48 +1686,67 @@ function Machine() {
       ? permissions
       : permissions.find((p) => p.machine_id === id)?.allowed_modules || []
     : null
-  const tabs = [
-    'overview',
-    'production',
-    'recipes',
-    'planning',
-    'maintenance',
-    'energy',
-    'breakdowns',
-    'support',
-    'exports',
-    ...(admin ? ['events', 'audit-logs', 'documents', 'settings'] : []),
-  ].filter(
-    (k) =>
-      !allowed ||
-      admin ||
-      manager ||
-      k === 'overview' ||
-      allowed.includes({ support: 'MANUALS', exports: 'REPORTS_EXPORT' }[k] || k.toUpperCase()),
-  )
+  const tabs =
+    m.status === 'DEACTIVATED' && admin
+      ? ['overview', 'audit-logs', 'documents', 'settings']
+      : [
+          'overview',
+          ...(admin ? ['documents'] : []),
+          'breakdowns',
+          'production',
+          'recipes',
+          'planning',
+          'maintenance',
+          'energy',
+          ...(!admin ? ['support'] : []),
+          'exports',
+          ...(admin ? ['events', 'audit-logs', 'settings'] : []),
+        ].filter(
+          (k) =>
+            !allowed ||
+            admin ||
+            manager ||
+            k === 'overview' ||
+            allowed.includes(
+              { support: 'MANUALS', exports: 'REPORTS_EXPORT' }[k] || k.toUpperCase(),
+            ),
+        )
   return (
     <>
-      <Head title={m.code}>
+      <Head title={m.nickname || m.code}>
+        <IconBtn
+          label="Refresh readings"
+          icon={RefreshCw}
+          onClick={() => load().catch((e) => tell(e.message))}
+        />
         {(admin || manager) && (
           <Button icon={Pencil} onClick={() => edit('machines', m)}>
             Edit machine
           </Button>
         )}
-        {admin && (
-          <Button
-            primary
-            icon={RefreshCw}
-            disabled={m.sync_enabled === false}
-            onClick={() => edit('sync', m)}
-          >
-            Sync now
-          </Button>
-        )}
+        {admin &&
+          m.sync_enabled &&
+          m.status === 'ACTIVE' &&
+          ['SIMULATED', 'LIVE'].includes(m.telemetry_mode) && (
+            <Button icon={RefreshCw} onClick={() => edit('sync', m)}>
+              {m.telemetry_mode === 'LIVE' ? 'Sync now' : 'Run simulation'}
+            </Button>
+          )}
       </Head>
       <MachineSummary m={m} tabs={tabs} current={tabs.includes(tab) ? tab : 'overview'} />
+      {admin && m.needsModel && (
+        <p className="simulation-note">
+          Model “{m.modelName}” is unlinked. Edit the machine to confirm its catalogue model.
+        </p>
+      )}
       <section className="machine-content">
-        {tabs.includes(tab) ? (
-          <MachineTab key={tab} tab={tab} m={m} />
+        {tabs.includes(tab) || m.status === 'DEACTIVATED' ? (
+          <MachineTab
+            canInvestigate={tabs.includes('breakdowns')}
+            key={tab + params.toString()}
+            tab={tabs.includes(tab) ? tab : 'overview'}
+            m={m}
+          />
         ) : (
           <Empty text="Module unavailable" />
         )}
@@ -1666,12 +1754,77 @@ function Machine() {
     </>
   )
 }
-function MachineTab({ tab, m }) {
-  const { admin, edit, tell } = useApp(),
+function ConnectionCheck({ m }) {
+  const { load, tell } = useApp()
+  const [result, set] = useState(null)
+  const [busy, wait] = useState(false)
+  async function run(activate = false) {
+    if (
+      activate &&
+      !window.confirm(
+        'Enable real readings for ' + m.code + '? Simulated history will be excluded from reports.',
+      )
+    )
+      return
+    wait(true)
+    try {
+      const r = await api(
+        'admin/machines/' + m.id + '/corvina/' + (activate ? 'commission' : 'check'),
+        activate ? { confirm: true, expected_updated_at: m.updated_at } : {},
+        'POST',
+      )
+      if (activate) {
+        set(null)
+        await load()
+        tell('CORVINA monitoring enabled.')
+      } else set(r)
+    } catch (e) {
+      set({ issues: [e.message] })
+    } finally {
+      wait(false)
+    }
+  }
+  return (
+    <section className="card live">
+      <div className="between">
+        <h3>CORVINA</h3>
+        <Button disabled={busy || m.status !== 'ACTIVE'} onClick={() => run()}>
+          {busy ? 'Checking...' : 'Check connection'}
+        </Button>
+      </div>
+      <p>
+        {m.corvina_device_id || 'No device linked'}
+        {m.corvina_profile_name ? ' / ' + m.corvina_profile_name : ''}
+      </p>
+      {result && (
+        <div role="status">
+          {result.issues?.map((v) => (
+            <p key={v}>{v}</p>
+          ))}
+          {result.ready && (
+            <>
+              <p>Device and alarms verified. {result.fields} mapped fields.</p>
+              {m.telemetry_mode !== 'LIVE' && (
+                <Button disabled={busy} primary onClick={() => run(true)}>
+                  Enable live sync
+                </Button>
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}
+function MachineTab({ tab, m, canInvestigate }) {
+  const { admin, edit, tell, model } = useApp(),
     id = m.id,
     path = 'machines/' + id
   const [options, set] = useState({}),
     [busy, wait] = useState(false)
+  if (admin && tab === 'documents') return <Library machine={m} />
+  if (tab === 'breakdowns' || tab === 'events')
+    return <Events m={m} breakdowns={tab === 'breakdowns'} />
   const fields =
     {
       planning: ['from_date', 'to_date'],
@@ -1679,14 +1832,14 @@ function MachineTab({ tab, m }) {
       recipes: ['from', 'to'],
       energy: ['granularity', 'meter_type', 'from', 'to'],
       maintenance: ['record_type'],
-      breakdowns: ['active_only', 'from', 'to'],
+
       exports: ['type', 'format'],
     }[tab] || []
   const choices = {
-    granularity: ['cycle', 'hour', 'day'],
-    meter_type: ['ELECTRICITY', 'DIESEL', 'GAS_LPG'],
-    record_type: ['DUE', 'COMPLETED_EVENT'],
-    active_only: ['true', 'false'],
+    granularity: ['cycle', 'hour'],
+    meter_type: ['ELECTRICITY', 'DIESEL', 'GAS_LPG', 'NATURAL_GAS'],
+    record_type: ['DUE', 'REMINDER', 'COMPLETED_EVENT'],
+
     type: ['machine', 'production', 'breakdowns', 'energy'],
     format: ['csv', 'xlsx'],
   }
@@ -1708,34 +1861,49 @@ function MachineTab({ tab, m }) {
       sync_enabled: admin ? m.sync_enabled : undefined,
     }
     return (
-      <Remote path={path}>
-        {(d) => <Sections value={d} summary={summary} render={show} heading="Machine details" />}
-      </Remote>
+      <>
+        {admin && <InstallationSummary m={m} />}
+        {m.status !== 'DEACTIVATED' && (
+          <Remote path={path}>
+            {(d) => (
+              <Readings
+                data={d}
+                m={m}
+                canInvestigate={canInvestigate}
+                details={(extra) => (
+                  <Sections
+                    value={extra}
+                    summary={summary}
+                    render={show}
+                    heading="Machine details"
+                  />
+                )}
+              />
+            )}
+          </Remote>
+        )}
+      </>
     )
   }
   if (tab === 'settings')
     return (
       <>
         <div className="tools">
-          <Button onClick={() => edit('photo', m)}>Upload photo</Button>
+          <Button onClick={() => edit('photo', m)}>
+            {m.image_path || m.image_url ? 'Manage photo' : 'Upload photo'}
+          </Button>
           <Button onClick={() => edit('credentials', m)}>Issue machine key</Button>
         </div>
+        <ConnectionCheck key={m.id + m.updated_at} m={m} />
         <Remote path={'admin/' + path}>
           {(d) => <Sections value={d} render={show} heading="Configuration" />}
         </Remote>
       </>
     )
-  if (tab === 'events' || tab === 'audit-logs')
-    return (
-      <Report
-        detail
-        path={tab === 'events' ? 'admin/events?machine_id=' + id : 'admin/' + path + '/audit-logs'}
-      />
-    )
+  if (tab === 'audit-logs')
+    return <Report detail moduleName="audit" path={'admin/' + path + '/audit-logs'} />
   if (tab === 'support')
-    return (
-      <Remote path={read}>{(d) => <Sections value={d} render={show} heading="Support" />}</Remote>
-    )
+    return <Remote path={read}>{(d) => <Support data={d} render={show} />}</Remote>
   async function exportFile() {
     wait(true)
     try {
@@ -1753,28 +1921,43 @@ function MachineTab({ tab, m }) {
       wait(false)
     }
   }
-  const managed = admin && ['planning', 'maintenance', 'documents'].includes(tab)
+  const invalidRange =
+    (options.from && options.to && options.from > options.to) ||
+    (options.from_date && options.to_date && options.from_date > options.to_date)
+  const managed = admin && ['planning', 'maintenance'].includes(tab)
   return (
     <>
+      {tab === 'exports' && (
+        <div className="card live">
+          <h2>Export machine data</h2>
+          <p>Choose a report and file format for {m.code}.</p>
+        </div>
+      )}
       <div className="tools">
         {fields.map((k) => (
           <label key={k}>
-            {{ active_only: 'Active only', type: 'Report', record_type: 'Status' }[k] || pretty(k)}
+            {{ type: 'Report', record_type: 'Status' }[k] || pretty(k)}
             {choices[k] ? (
-              <select onChange={(e) => set({ ...options, [k]: e.target.value })}>
+              <Select onChange={(e) => set({ ...options, [k]: e.target.value })}>
                 {tab !== 'exports' && (
                   <option value="">
-                    {['record_type', 'meter_type'].includes(k) ? 'All' : 'Default'}
+                    {['record_type', 'meter_type'].includes(k) ? 'All' : 'Daily'}
                   </option>
                 )}
                 {choices[k].map((v) => (
                   <option key={v} value={v}>
-                    {pretty(v)}
+                    {{
+                      DUE: 'Due',
+                      COMPLETED_EVENT: 'Completed',
+                      csv: 'CSV',
+                      xlsx: 'Excel (.xlsx)',
+                      GAS_LPG: 'LPG',
+                    }[v] || pretty(v)}
                   </option>
                 ))}
-              </select>
+              </Select>
             ) : (
-              <input
+              <DatePicker
                 type={k.endsWith('date') ? 'date' : 'datetime-local'}
                 onChange={(e) => set({ ...options, [k]: e.target.value })}
               />
@@ -1792,67 +1975,50 @@ function MachineTab({ tab, m }) {
           </Button>
         )}
       </div>
-      {managed ? (
+      {invalidRange ? (
+        <p role="alert">Choose an end date after the start date.</p>
+      ) : managed ? (
         <section className="card live">
-          <Records
-            machineId={id}
-            type={tab}
-            path={tab === 'documents' ? 'admin/documents?machine_id=' + id : read}
-          />
+          <Records machineId={id} type={tab} path={read} />
         </section>
       ) : (
-        tab !== 'exports' && <Report detail key={read} path={read} />
+        tab !== 'exports' && <Report detail moduleName={tab} key={read} path={read} />
       )}
     </>
   )
 }
 function Creation({ type, back }) {
   const [params] = useSearchParams()
-  const item = {
-    machine_id: params.get('machine_id'),
-    tenant_id: params.get('tenant_id') || params.get('customer'),
-    model_id: params.get('model_id'),
-  }
+  const { models, user } = useApp()
+  const copy =
+    type === 'catalogue' && models.find((m) => m.catalogued && m.id === params.get('copy'))
+  const item = copy
+    ? { ...copy, id: undefined, model_code: '', display_name: '', copiedFrom: copy.code }
+    : {
+        machine_id: params.get('machine_id'),
+        tenant_id: params.get('tenant_id') || params.get('customer') || user.tenant_id,
+        role: params.get('role') || undefined,
+        model_id: params.get('model_id'),
+      }
   return <Editor panel={{ type, item }} back={back} />
 }
-function Access({ item, profile }) {
-  const { machines, admin } = useApp()
-  const grants = profile.permissions || profile.user?.permissions || profile.data?.permissions
-  if (!Array.isArray(grants)) return <p role="alert">Unable to load current permissions.</p>
-  const ids = new Set(
-    machines.filter((m) => !admin || m.customer === item.tenant_id).map((m) => m.id),
-  )
-  for (const grant of grants) ids.add(grant.machine_id)
-  return (
-    <>
-      <input type="hidden" name="loaded" value="yes" />
-      <b>{item.name}</b>
-      {[...ids].map((id) => (
-        <fieldset key={id}>
-          <legend>{machines.find((m) => m.id === id)?.code || id}</legend>
-          {modules.map((k) => (
-            <label className="grant" key={k}>
-              <input
-                type="checkbox"
-                name={'grant:' + id}
-                value={k}
-                defaultChecked={grants.some(
-                  (g) => g.machine_id === id && g.allowed_modules?.includes(k),
-                )}
-              />
-              {pretty(k)}
-            </label>
-          ))}
-        </fieldset>
-      ))}
-      <small>Saving replaces all machine permissions for this user.</small>
-    </>
-  )
-}
 function FormFields({ type, x, editing }) {
-  const { admin, machines, customers, models } = useApp()
-  const [owner, choose] = useState(x.tenant_id || x.customer || '')
+  const app = useApp()
+  const {
+    admin,
+    machines,
+    customers,
+    models,
+    catalogueSeries,
+    profiles,
+    lifecycle,
+    telemetryMode,
+  } = useApp()
+  const [authType, chooseAuth] = useState('API_KEY')
+  const [destination, chooseDestination] = useState('')
+  const units = { electricity_kwh: 'kWh', diesel_l: 'L', gas_lpg_kg: 'kg', natural_gas_m3: 'm3' }
   const [record, change] = useState(x.record_type || 'DUE')
+  const machinePhoto = <InstallationPhoto x={x} model={models.find((m) => m.id === x.model)} />
   function field(k, kind = 'text', required = false, title = pretty(k), value = x[k]) {
     const props = {
       name: k,
@@ -1863,7 +2029,7 @@ function FormFields({ type, x, editing }) {
             pattern: '.*\\S.*',
             autoCapitalize: 'none',
             spellCheck: false,
-            placeholder: 'operator1',
+            placeholder: type === 'customers' ? 'company.admin' : 'operator1',
           }
         : {}),
     }
@@ -1871,20 +2037,24 @@ function FormFields({ type, x, editing }) {
       <label key={k}>
         {title}
         {Array.isArray(kind) ? (
-          <select {...props}>
+          <Select {...props}>
             {!required && <option value="">None</option>}
             {kind.map((o) => (
               <option key={o.id || o} value={o.id || o}>
-                {o.code || o.name || pretty(o)}
+                {o.code || o.name || scopeLabel(o)}
               </option>
             ))}
-          </select>
+          </Select>
+        ) : ['date', 'datetime-local'].includes(kind) ? (
+          <DatePicker {...props} type={kind} />
         ) : kind === 'textarea' ? (
           <textarea {...props} rows={5} />
         ) : (
           <input
             {...props}
             type={kind}
+            min={k === 'due_running_hours' ? 0 : k === 'repeat_days' ? 1 : undefined}
+            step={k === 'due_running_hours' ? 0.01 : undefined}
             minLength={kind === 'password' ? 8 : undefined}
             autoComplete={kind === 'password' ? 'new-password' : undefined}
           />
@@ -1895,22 +2065,25 @@ function FormFields({ type, x, editing }) {
   const toggle = (k, value = true) => (
     <label className="toggle">
       <input name={k} type="checkbox" defaultChecked={x[k] ?? value} />
-      {pretty(k)}
+      {{ is_active: 'Active', sync_enabled: 'Sync automatically' }[k] || pretty(k)}
     </label>
   )
+  const [scope, setScope] = useState(
+    x.is_general ? 'general' : x.model && !x.machine_id ? 'model' : 'machine',
+  )
+  const kind = x.doc_type || 'MANUAL'
   const machine = () => field('machine_id', machines, true, 'Machine')
-  const attachment = (pdf = false) => (
-    <label>
-      {pdf ? 'PDF attachment' : 'Machine photo'}
-      <input
-        name="file"
-        type="file"
-        accept={pdf ? 'application/pdf' : 'image/png,image/jpeg'}
-        required={!pdf}
-      />
-    </label>
-  )
   switch (type) {
+    case 'catalogue':
+      return (
+        <ModelFields
+          model={x}
+          models={models}
+          editing={editing}
+          catalogueSeries={catalogueSeries}
+          profiles={profiles}
+        />
+      )
     case 'password':
       return (
         <>
@@ -1919,131 +2092,35 @@ function FormFields({ type, x, editing }) {
         </>
       )
     case 'customers':
-      return (
-        <>
-          <h3>Company details</h3>
-          {field('company_name', 'text', true)}
-          {field('contact_name', 'text', true)}
-          {field('contact_email', 'email', false, 'Company email (optional)')}
-          {editing ? (
-            <>
-              {field('contact_phone', 'tel')}
-              {toggle('is_active')}
-            </>
-          ) : (
-            <>
-              <h3>Client Admin</h3>
-              {field('admin_name', 'text', true, 'Full name')}
-              {field('username', 'text', true)}
-              <PasswordChoice />
-            </>
-          )}
-        </>
-      )
+      return <CustomerFields {...{ app, x, editing, PasswordChoice }} />
     case 'machines':
       return !admin ? (
         field('nickname', 'text', true)
       ) : (
+        <MachineEditor {...{ x, models, customers, profiles, lifecycle, telemetryMode }} />
+      )
+    case 'resetLogin':
+      return (
         <>
-          <label>
-            Customer
-            <select
-              required
-              name="tenant_id"
-              value={owner}
-              onChange={(e) => choose(e.target.value)}
-            >
-              <option value="">Select customer</option>
-              <Options items={customers} />
-            </select>
-          </label>
-          {editing && owner !== x.customer && (
-            <label className="grant">
-              <input type="checkbox" required />
-              Transfer ownership, disable sync and revoke previous access
-            </label>
-          )}
-          {field('serial_number', 'text', true)}
-          <label>
-            Model
-            <input list="models" name="model" required defaultValue={x.modelName} />
-            <datalist id="models">
-              {models.map((p) => (
-                <option key={p.id} value={p.name}>
-                  {p.series}
-                </option>
-              ))}
-            </datalist>
-          </label>
-          {field(
-            'fuel_type',
-            [...new Set(['DIESEL', 'GAS_LPG', 'ELECTRICITY', x.fuel_type].filter(Boolean))],
-            true,
-            'Fuel type',
-            x.fuel_type || 'DIESEL',
-          )}
-          {(!editing || owner === x.customer) && toggle('sync_enabled')}
-          {editing && (
-            <>
-              {field('nickname')}
-              {field('stale_threshold_seconds', 'number', false, 'Offline threshold (seconds)')}
-              {field(
-                'commissioning_date',
-                'date',
-                false,
-                'Commissioning date',
-                x.commissioning_date?.slice(0, 10),
-              )}
-              <details>
-                <summary>
-                  Integration settings <ChevronDown />
-                </summary>
-                {[
-                  'corvina_connection_id',
-                  'corvina_device_id',
-                  'corvina_org_id',
-                  'corvina_profile_name',
-                  'image_url',
-                  'status',
-                ].map((k) => field(k))}
-                {field(
-                  'plc_details',
-                  'textarea',
-                  false,
-                  'PLC details (JSON)',
-                  x.plc_details ? JSON.stringify(x.plc_details) : '',
-                )}
-              </details>
-            </>
-          )}
+          <p>
+            Set a new password for {x.name} ({x.username || x.email}). Their machine access stays
+            the same.
+          </p>
+          <PasswordChoice />
         </>
       )
     case 'users':
-      return (
-        <>
-          {field('name', 'text', true)}
-          {editing ? (
-            <>
-              {field('phone', 'tel')}
-              {toggle('is_active')}
-            </>
-          ) : (
-            <>
-              {field('username', 'text', true)}
-              {field(
-                'role',
-                admin ? ['CLIENT_USER', 'CLIENT_ADMIN'] : ['CLIENT_USER'],
-                true,
-                'Role',
-                'CLIENT_USER',
-              )}
-              <PasswordChoice />
-            </>
-          )}
-        </>
-      )
+      return <UserFields {...{ app, x, editing, PasswordChoice }} />
     case 'permissions':
-      return <Remote path={'client/users/' + x.id}>{(r) => <Access item={x} profile={r} />}</Remote>
+      return (
+        <Remote path={'client/users/' + x.id}>
+          {(r) => (
+            <div className="account-form">
+              <Grants app={app} x={x} profile={r} />
+            </div>
+          )}
+        </Remote>
+      )
     case 'planning':
       return (
         <>
@@ -2053,26 +2130,40 @@ function FormFields({ type, x, editing }) {
         </>
       )
     case 'maintenance': {
-      const k = record === 'DUE' ? 'due_at' : 'completed_at',
+      const k = record !== 'COMPLETED_EVENT' ? 'due_at' : 'completed_at',
         date = x[k] ? new Date(x[k]) : null
       return (
         <>
+          <small>
+            Machine · {machines.find((m) => m.id === x.machine_id)?.code || 'No machine selected'}
+          </small>
           {field('title', 'text', true)}
           <label>
             Status
-            <select name="record_type" value={record} onChange={(e) => change(e.target.value)}>
-              <option value="DUE">Due</option>
+            <Select name="record_type" value={record} onChange={(e) => change(e.target.value)}>
+              {x.record_type !== 'COMPLETED_EVENT' && <option value="DUE">Due</option>}
+              {x.record_type === 'REMINDER' && <option value="REMINDER">Reminder</option>}
               <option value="COMPLETED_EVENT">Completed</option>
-            </select>
+            </Select>
           </label>
           {field(
             k,
             'datetime-local',
-            true,
+            record === 'COMPLETED_EVENT',
             pretty(k),
             date
               ? new Date(+date - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
               : '',
+          )}
+          {record !== 'COMPLETED_EVENT' &&
+            field('due_running_hours', 'number', false, 'Due at running hours')}
+          {field('description', 'textarea', false, 'Service notes')}
+          {lifecycle && (
+            <>
+              {field('technician', 'text', false, 'Assigned technician')}
+              {field('repeat_days', 'number', false, 'Repeat after completion (days)')}
+              <Attachment slot="sheet" title="Service report" stored={x.report} />
+            </>
           )}
         </>
       )
@@ -2080,24 +2171,88 @@ function FormFields({ type, x, editing }) {
     case 'documents':
       return (
         <>
-          {machine()}
-          {field(
-            'doc_type',
-            [...new Set(['MANUAL', 'FAQ', 'TROUBLESHOOTING', x.doc_type].filter(Boolean))],
-            true,
-            'Document type',
-            x.doc_type || 'MANUAL',
+          <label>
+            Visible to
+            <Select name="scope" value={scope} onChange={(e) => setScope(e.target.value)}>
+              <option value="general">General</option>
+              <option value="model">Machine model</option>
+              <option value="machine">Individual machine</option>
+            </Select>
+          </label>
+          {scope === 'machine' && machine()}
+          {scope === 'model' &&
+            field(
+              'model',
+              models
+                .filter((m) => m.catalogued || m.code === x.model)
+                .map((m) => ({ id: m.code, code: m.code })),
+              true,
+              'Machine model',
+            )}
+          <input type="hidden" name="doc_type" value={kind} />
+          {scope === 'general' && (
+            <small>
+              {kind === 'FAQ'
+                ? 'All signed-in users can see published general FAQs.'
+                : 'Available on all machines with Documents access.'}
+            </small>
           )}
-          {field('title', 'text', true)}
-          {field('content', 'textarea')}
+          {kind === 'TROUBLESHOOTING' &&
+            field('fault_code', 'text', false, 'Breakdown code (optional)')}
+          {scope === 'machine' &&
+            kind === 'MANUAL' &&
+            field(
+              'replaces_slot',
+              [
+                { id: 'manual', name: 'Operating manual' },
+                { id: 'sheet', name: 'Specification sheet' },
+              ],
+              false,
+              'Replace inherited PDF for this machine',
+            )}
+          {field('title', 'text', true, kind === 'FAQ' ? 'Question' : 'Title')}
           {field(
-            'steps',
+            'content',
             'textarea',
             false,
-            'Steps (one per line)',
-            Array.isArray(x.steps) ? x.steps.join('\n') : x.steps,
+            kind === 'FAQ' ? 'Answer' : 'Description',
+            x.content === x.steps?.join('\n') ? '' : x.content,
           )}
-          {attachment(true)}
+          {kind !== 'TROUBLESHOOTING' && !x.steps?.length ? (
+            <input type="hidden" name="steps" value="" />
+          ) : (
+            field(
+              'steps',
+              'textarea',
+              false,
+              'Steps (one per line)',
+              Array.isArray(x.steps) ? x.steps.join('\n') : x.steps,
+            )
+          )}
+          {x.file_name && (
+            <small>Current PDF: {x.file_name}. Upload a new file to replace it.</small>
+          )}
+          <PdfInput />
+          <div className="kb-settings">
+            {' '}
+            {field(
+              'published',
+              [
+                { id: 'draft', name: 'Draft' },
+                { id: 'published', name: 'Published' },
+              ],
+              true,
+              'Status',
+              editing && x.published !== false ? 'published' : 'draft',
+            )}
+            {field(
+              'display_order',
+              'number',
+              true,
+              'Display order (lowest first)',
+              x.display_order ?? 0,
+            )}
+          </div>
         </>
       )
     case 'contact':
@@ -2117,62 +2272,158 @@ function FormFields({ type, x, editing }) {
         <>
           {field('name', 'text', true)}
           {field('org_id', 'text', true, 'Organisation ID')}
-          {field('cluster_base_url', 'url', true)}
-          {field('api_key', 'password', true, 'API key')}
+          {field('cluster_base_url', 'url', true, 'Cluster URL')}
+          <label>
+            Authentication
+            <Select name="auth_type" value={authType} onChange={(e) => chooseAuth(e.target.value)}>
+              <option value="API_KEY">API key</option>
+              <option value="CLIENT_CREDENTIALS">Client credentials</option>
+            </Select>
+          </label>
+          {authType === 'API_KEY' ? (
+            field('api_key', 'password', true, 'API key')
+          ) : (
+            <>
+              {field('client_id', 'text', true, 'Client ID')}
+              {field('client_secret', 'password', true, 'Client secret')}
+            </>
+          )}
         </>
       )
     case 'mappings':
       return (
         <>
-          {field('model_id', models, true, 'Model')}
-          {field('raw_tag_key', 'text', true)}
-          {field('canonical_field', 'text', true)}
+          <p>Connect a source tag to the corresponding machine reading.</p>
+          {field(
+            'model_id',
+            models.filter((m) => m.catalogued),
+            false,
+            'Model (optional for a shared profile)',
+          )}
+          {field('profile_name', 'text', false, 'Profile name')}
+          {field('raw_tag_key', 'text', true, 'Source tag')}
+          <label>
+            Destination field
+            <Select
+              required
+              name="canonical_field"
+              value={destination}
+              onChange={(e) => chooseDestination(e.target.value)}
+            >
+              <option value="">Choose a reading</option>
+              {app.mappingFields.map((k) => (
+                <option key={k} value={k}>
+                  {pretty(k)}
+                </option>
+              ))}
+            </Select>
+          </label>
+          {units[destination] && (
+            <>
+              {field(
+                'counter_type',
+                [
+                  { id: 'CUMULATIVE', name: 'Cumulative meter' },
+                  { id: 'PER_CYCLE', name: 'Per cycle' },
+                ],
+                true,
+                'Counter type',
+                'CUMULATIVE',
+              )}
+              <input type="hidden" name="unit" value={units[destination]} />
+              <small>Output unit: {units[destination]}</small>
+            </>
+          )}
+          {destination && !['run_status', 'current_recipe_name'].includes(destination) && (
+            <label>
+              Scale factor
+              <input type="number" required name="scale_factor" step="0.000001" defaultValue="1" />
+            </label>
+          )}
         </>
       )
     case 'photo':
-      return attachment()
+      return machinePhoto
     case 'credentials':
       return <p>Issue a new API key for {x.code}? The key is shown only once.</p>
     case 'sync':
       return <p>Request current data for {x.code}?</p>
   }
 }
-async function saveRecord(type, x, remove, form, admin) {
+async function saveRecord(type, x, remove, form, admin, models, uploadsEnabled) {
   const editing = !!x.id || ['contact', 'password'].includes(type)
   let method = remove ? 'DELETE' : editing ? 'PATCH' : 'POST'
   let path = routes[type],
     data = Object.fromEntries(new FormData(form))
+  if (type === 'resetLogin')
+    return api('admin/customer-users/' + x.id + '/password', { password: data.password })
+  const files = await collectFiles(form, data, uploadsEnabled)
   const file = data.file
   delete data.file
   for (const input of form.querySelectorAll('input[type=checkbox][name]'))
     data[input.name] = input.checked
   for (const input of form.querySelectorAll('input[type=number]'))
     data[input.name] = input.value === '' ? null : Number(input.value)
+  if (type === 'catalogue') {
+    const payload = modelPayload(data, x, models)
+    if (Object.keys(files).length) {
+      payload.files = files
+      for (const slot in files)
+        delete payload.specifications[slot === 'photo' ? 'image_url' : slot + '_url']
+    }
+    try {
+      return await api(path + (editing ? '/' + x.id : ''), payload, editing ? 'PUT' : 'POST')
+    } catch (err) {
+      if (err.status === 404)
+        throw Error(
+          'Model saving is unavailable on this server. Update the admin API and try again.',
+        )
+      throw err
+    }
+  }
+  if (type === 'photo') {
+    if (!('photo' in files)) throw Error('Choose or remove a photo before saving.')
+    return api(
+      'admin/machines/' + x.id,
+      { photo: files.photo, expected_updated_at: x.updated_at },
+      'PATCH',
+    )
+  }
+  if (type === 'mappings' && !remove) {
+    if (!data.model_id && !data.profile_name?.trim())
+      throw Error('Choose a model or enter a shared profile name.')
+    if (!data.model_id) delete data.model_id
+    if (!data.profile_name?.trim()) delete data.profile_name
+  }
+  if (type === 'machines' && admin && !remove) {
+    if ('photo' in files) data.photo = files.photo
+    data = machinePayload(data, x, models)
+  }
   if (['maintenance', 'planning'].includes(type)) {
     if (!x.machine_id) throw Error('Select a machine before saving.')
     path = 'admin/machines/' + x.machine_id + '/' + type
     if (editing) data.record_id = x.id
+    if (remove) return api(path, { record_id: x.id }, method)
+    if (type === 'maintenance') {
+      if ('sheet' in files) data.report = files.sheet
+      if (data.record_type !== 'COMPLETED_EVENT' && !data.due_at && data.due_running_hours == null)
+        throw Error('Enter a due date or running hours.')
+      if (data.completed_at && Date.parse(data.completed_at) > Date.now())
+        throw Error('Completion cannot be in the future.')
+      if (data.due_at === '') data.due_at = null
+    }
     for (const k of ['due_at', 'completed_at'])
       if (data[k]) data[k] = new Date(data[k]).toISOString()
-  } else if (['photo', 'credentials', 'sync'].includes(type)) {
+  } else if (['credentials', 'sync'].includes(type)) {
     path = 'admin/machines/' + x.id + '/' + (type === 'sync' ? 'sync-now' : type)
     method = 'POST'
-    data = type === 'photo' ? { content_type: file.type } : undefined
+    data = undefined
   } else if (type === 'permissions') {
-    if (!data.loaded) throw Error('Wait for current permissions to load.')
-    const grouped = {}
-    for (const input of form.querySelectorAll('input:checked'))
-      (grouped[input.name.slice(6)] ??= []).push(input.value)
-    return api(
-      'client/users/' + x.id + '/permissions',
-      {
-        permissions: Object.entries(grouped).map(([machine_id, allowed_modules]) => ({
-          machine_id,
-          allowed_modules,
-        })),
-      },
-      'PUT',
-    )
+    if (!data.access)
+      throw Error(
+        'Wait for permissions to load and select at least one module per assigned machine.',
+      )
+    return api('client/users/' + x.id + '/permissions', JSON.parse(data.access), 'PUT')
   } else {
     if (x.id && type !== 'contact') path += '/' + x.id
     if (remove) return api(path, undefined, 'DELETE')
@@ -2181,18 +2432,30 @@ async function saveRecord(type, x, remove, form, admin) {
       for (const k in data) if (!data[k]) data[k] = null
     }
     if (type === 'password') method = 'POST'
-    if (type === 'customers' && !editing) {
-      data = buyerPayload(data)
-    }
-    if (type === 'users' && !editing) data.username = data.username.trim()
-    if (type === 'users' && !editing && admin) {
+    if (type === 'customers') data = customerInput(data, editing)
+    if (type === 'users' && !editing) {
       if (!x.tenant_id) throw Error('Open a customer to add a user.')
-      data.tenant_id = x.tenant_id
+      if (data.access === '') throw Error('Choose at least one module for each assigned machine.')
+      data = { ...memberInput(data), tenant_id: x.tenant_id }
     }
-    if (type === 'connections' && !editing) data.auth_type = 'API_KEY'
+
     if (type === 'machines' && !admin) path = 'client/machines/' + x.id + '/nickname'
     if (type === 'documents') {
       if (editing) method = 'PUT'
+      const capability = await api('admin/documents?page_size=1')
+      if (!capability.library_ready)
+        throw Error('Update the backend and apply migration 0016 before saving documentation.')
+      if (file?.size) data.file_name = file.name
+      data.is_general = data.scope === 'general'
+      data.machine_id = data.scope === 'machine' ? data.machine_id : null
+      data.model = data.scope === 'model' ? data.model : null
+      delete data.scope
+      data.published = data.published === 'published'
+      data.display_order = Number(data.display_order)
+      data.fault_code = data.fault_code?.trim() || null
+      data.replaces_slot = data.replaces_slot || null
+      if (data.replaces_slot && !file?.size && !x.file_name)
+        throw Error('Upload a replacement PDF.')
       data.steps = data.steps
         .split('\n')
         .map((s) => s.trim())
@@ -2210,34 +2473,73 @@ async function saveRecord(type, x, remove, form, admin) {
               : k === 'commissioning_date'
                 ? x[k]?.slice(0, 10)
                 : x[k]
+        if (['photo', 'installation', 'expected_updated_at'].includes(k)) continue
         if (String(before ?? '') === String(data[k] ?? '')) delete data[k]
         else if (data[k] === '') data[k] = null
       }
       if (data.plc_details) data.plc_details = JSON.parse(data.plc_details)
       if (!Object.keys(data).length) throw Error('No changes to save.')
+      if (type === 'machines' && admin && x.updated_at) data.expected_updated_at = x.updated_at
     }
   }
   if (file?.size) data.file_base64 = (await upload(file)).split(',')[1]
   return api(path, data, method)
 }
 function Editor({ panel, back }) {
-  const { open, load, tell, admin } = useApp(),
+  const { open, load, tell, admin, models, uploadsEnabled, set } = useApp(),
     navigate = useNavigate()
   const { type, item: x, remove } = panel
   const [error, fail] = useState(''),
     [busy, wait] = useState(false),
     [result, display] = useState(null)
-  const page = !!back
+  const page = !!back,
+    creating = page || panel.creating
+  const [dirty, mark] = useState(false)
+  useEffect(() => {
+    if (!dirty || result) return
+    const warn = (e) => {
+      e.preventDefault()
+      e.returnValue = ''
+    }
+    function leave(e) {
+      if (
+        !page ||
+        e.defaultPrevented ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.shiftKey ||
+        e.altKey ||
+        e.button !== 0
+      )
+        return
+      const a = e.target.closest('a[href]')
+      if (a && !a.target && !window.confirm('Discard your unsaved changes?')) {
+        e.preventDefault()
+        e.stopPropagation()
+      }
+    }
+    window.addEventListener('beforeunload', warn)
+    document.addEventListener('click', leave, true)
+    return () => {
+      window.removeEventListener('beforeunload', warn)
+      document.removeEventListener('click', leave, true)
+    }
+  }, [dirty, result])
   const title =
     {
+      documents:
+        (remove ? 'Delete ' : creating ? 'Add ' : 'Edit ') +
+        ({ FAQ: 'FAQ', TROUBLESHOOTING: 'guide', MANUAL: 'document' }[x.doc_type] || 'document'),
       password: 'Change password',
-      permissions: 'Machine access',
+      resetLogin: 'Reset password',
+      permissions: panel.justCreated ? 'Assign machines to ' + x.name : 'Machine access',
       credentials: 'Issue machine key',
-      sync: 'Sync now',
-      photo: 'Upload photo',
-    }[type] || (remove ? 'Delete ' : page ? 'Add ' : 'Edit ') + labels[type]
+      sync: x.telemetry_mode === 'LIVE' ? 'Sync now' : 'Run simulation',
+      photo: 'Machine photo',
+    }[type] || (remove ? 'Delete ' : creating ? 'Add ' : 'Edit ') + labels[type]
   function close() {
     if (!busy) {
+      if (dirty && !result && !window.confirm('Discard your unsaved changes?')) return
       if (page) navigate(back, { replace: true })
       else open(null)
     }
@@ -2248,7 +2550,16 @@ function Editor({ panel, back }) {
     wait(true)
     fail('')
     try {
-      const response = await saveRecord(type, x, remove, e.currentTarget, admin)
+      const assignedRole = new FormData(e.currentTarget).get('role')
+      const response = await saveRecord(
+        type,
+        x,
+        remove,
+        e.currentTarget,
+        admin,
+        models,
+        uploadsEnabled,
+      )
       if (type === 'credentials' || type === 'sync') {
         if (type === 'sync') load().catch((e) => tell(e.message))
         display(response)
@@ -2259,16 +2570,63 @@ function Editor({ panel, back }) {
         clear()
         return
       }
+      const refreshMachine = ['machines', 'photo', 'customers', 'users', 'permissions'].includes(
+        type,
+      )
+      let refreshFailed = false
+      if (refreshMachine) {
+        try {
+          await load()
+        } catch {
+          refreshFailed = true
+        }
+      }
+      // These lists load separately. Invalidate them as soon as the write succeeds,
+      // without waiting on a full directory reload or keeping deleted rows actionable.
+      const machineRecord = type === 'planning' || type === 'maintenance'
+      if (machineRecord) set((db) => ({ ...db, recordRevision: crypto.randomUUID() }))
+      if (type === 'documents') set((db) => ({ ...db, revision: crypto.randomUUID() }))
       open(null)
       const buyer = response?.tenant?.id || response?.data?.tenant?.id
-      if (page)
-        navigate(type === 'customers' && buyer ? '/customers/' + buyer : back, { replace: true })
-      tell(remove ? 'Deleted' : 'Saved')
-      try {
-        await load()
-      } catch {
-        tell('Saved. Reload to refresh your data.')
+      if (panel.creating && type === 'customers' && buyer && !refreshFailed)
+        navigate('/customers/' + buyer)
+      else if (page && type === 'users' && admin && x.tenant_id && !refreshFailed)
+        navigate('/customers/' + x.tenant_id + '?tab=users', { replace: true })
+      else if (page)
+        navigate(
+          type === 'machines' && response?.id && !refreshFailed
+            ? '/machines/' + response.id
+            : type === 'catalogue' && response?.id
+              ? '/catalogue?model=' + encodeURIComponent(response.id)
+              : type === 'customers' && buyer && !refreshFailed
+                ? '/customers/' + buyer
+                : back,
+          {
+            replace: true,
+          },
+        )
+      if (
+        type === 'users' &&
+        creating &&
+        assignedRole === 'CLIENT_USER' &&
+        response?.id &&
+        !refreshFailed
+      ) {
+        open({
+          type: 'permissions',
+          justCreated: true,
+          item: { ...response, tenant_id: x.tenant_id },
+        })
       }
+      tell(pretty(labels[type] || type) + (remove ? ' deleted' : creating ? ' created' : ' saved'))
+      if (!refreshMachine && !machineRecord && type !== 'documents') {
+        try {
+          await load()
+        } catch {
+          refreshFailed = true
+        }
+      }
+      if (refreshFailed) tell('Saved. Reload to refresh your data.')
     } catch (err) {
       fail(err.message)
     } finally {
@@ -2278,43 +2636,75 @@ function Editor({ panel, back }) {
   const buttons = (
     <>
       <Button onClick={close} disabled={busy}>
-        Cancel
+        {panel.justCreated ? 'Skip for now' : 'Cancel'}
       </Button>
       <Button type="submit" form="live-form" primary={!remove} danger={remove} disabled={busy}>
         {busy
-          ? 'Saving…'
+          ? remove
+            ? 'Deleting…'
+            : 'Saving…'
           : remove
             ? 'Delete'
-            : page
-              ? 'Create ' + labels[type]
+            : creating
+              ? type === 'documents'
+                ? 'Save resource'
+                : 'Create ' + labels[type]
               : ['credentials', 'sync'].includes(type)
                 ? title
                 : 'Save changes'}
       </Button>
     </>
   )
+  function markChanged() {
+    mark(true)
+    if (
+      ['catalogue', 'machines', 'maintenance', 'customers', 'users', 'permissions'].includes(type)
+    )
+      fail('')
+  }
   const form = (
-    <form id="live-form" className="editor" onSubmit={submit}>
+    <form onChange={markChanged} id="live-form" className="editor" onSubmit={submit}>
       <div className="fields">
+        {page && type === 'customers' && (
+          <p>Register the company before adding its machines. Required fields are marked with *.</p>
+        )}
+        {page && type === 'machines' && (
+          <p>Choose the customer and enter the serial number shown on the machine.</p>
+        )}
         {remove ? (
           <p>
-            Delete {x.title || x.name || x.planned_recipe_name || x.raw_tag_key || labels[type]}?
+            Delete {x.title || x.name || x.planned_recipe_name || x.raw_tag_key || labels[type]}?{' '}
+            {type === 'users'
+              ? 'This user will lose access to their assigned machines.'
+              : 'This action cannot be undone here.'}
           </p>
         ) : (
-          <FormFields type={type} x={x} editing={!page} />
+          <PickerChange.Provider value={markChanged}>
+            <FormFields type={type} x={x} editing={!creating} />
+          </PickerChange.Provider>
         )}
       </div>
       {error && <p role="alert">{error}</p>}
-      {!page && <footer>{buttons}</footer>}
+      <footer>{buttons}</footer>
     </form>
   )
   return page ? (
     <section className="create">
-      <Head title={title}>{buttons}</Head>
+      <Head title={title} />
       {form}
     </section>
   ) : (
-    <Drawer title={title} close={close}>
+    <Drawer
+      kind={
+        remove || type === 'sync'
+          ? 'confirm'
+          : ['permissions', 'catalogue', 'customers', 'machines'].includes(type)
+            ? 'wide-panel'
+            : ''
+      }
+      title={title}
+      close={close}
+    >
       {result ? (
         <div className="fields">
           {type === 'credentials' ? (
@@ -2334,7 +2724,5 @@ function Editor({ panel, back }) {
   )
 }
 createRoot(document.getElementById('root')).render(
-  <BrowserRouter>
-    <App />
-  </BrowserRouter>,
+  <BrowserRouter>{window.location.pathname === '/setup' ? <Setup /> : <App />}</BrowserRouter>,
 )
