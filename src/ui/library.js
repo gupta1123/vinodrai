@@ -1,3 +1,32 @@
+export function machineSearchKey(text) {
+  return text.toLowerCase().replace(/×/g, 'x').replace(/[\s._-]+/g, '')
+}
+
+export function machineLabel(machine, app) {
+  const customer = app.customer(machine.customer)?.name || machine.tenant?.company_name
+  const model = machine.modelName || app.model(machine.model)?.code
+  return [
+    customer || 'Customer unavailable',
+    model || 'Model unavailable',
+    machine.serial_number || machine.code || machine.id,
+  ].join(' · ')
+}
+
+export function hasContact(info) {
+  return ['phone', 'mobile', 'email', 'website', 'address'].some((k) => info?.[k]?.trim())
+}
+
+export function missingManuals(models, files) {
+  const covered = new Set(files.filter((f) => f.slot === 'manual').map((f) => f.model))
+  return models.filter((m) => !covered.has(m.code))
+}
+
+export function publication(item, overridden) {
+  if (item.archived) return 'archived'
+  if (item.slot && overridden.has(item.slot)) return 'replaced'
+  return item.published ? 'published' : 'draft'
+}
+
 export function audience(user, machine, customer) {
   if (!customer?.active || !user.is_active || user.tenant_id !== machine.customer) return 'blocked'
   if (machine.status !== 'ACTIVE') return 'unassigned'

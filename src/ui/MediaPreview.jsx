@@ -106,21 +106,25 @@ function Page({ doc, number = 1, zoom = 1, small = false }) {
   return <canvas ref={ref} role="img" aria-label={'Page ' + number} />
 }
 
+export async function downloadFile(href, name) {
+  try {
+    const response = await fetch(href, { referrerPolicy: 'no-referrer' })
+    if (!response.ok) throw Error()
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(await response.blob())
+    a.download = name
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000)
+  } catch {
+    window.open(href, '_blank', 'noopener,noreferrer')
+  }
+}
+
 function DownloadFile({ href, name, title }) {
-  async function save(e) {
+  function save(e) {
     if (href.startsWith('blob:')) return
     e.preventDefault()
-    try {
-      const response = await fetch(href, { referrerPolicy: 'no-referrer' })
-      if (!response.ok) throw Error()
-      const a = document.createElement('a')
-      a.href = URL.createObjectURL(await response.blob())
-      a.download = name || title
-      a.click()
-      setTimeout(() => URL.revokeObjectURL(a.href), 30000)
-    } catch {
-      window.open(href, '_blank', 'noopener,noreferrer')
-    }
+    return downloadFile(href, name || title)
   }
   return (
     <a
@@ -137,9 +141,20 @@ function DownloadFile({ href, name, title }) {
   )
 }
 
-function Viewer({ src, title, photo, doc, error, close, download, progress, placeholder }) {
+function Viewer({
+  src,
+  title,
+  photo,
+  doc,
+  error,
+  close,
+  download,
+  progress,
+  placeholder,
+  page: initialPage = 1,
+}) {
   const dialog = useRef(null)
-  const [page, turn] = useState(1)
+  const [page, turn] = useState(initialPage)
   const [zoom, scale] = useState(1)
   const [full, expand] = useState(photo)
   const [broken, fail] = useState(false)
@@ -311,16 +326,22 @@ export function useStoredPreview(path, version) {
   return record?.path === path && record?.version === version ? record?.data : undefined
 }
 
-export function DocumentPreview({ item }) {
+export function DocumentPreview({ item, variant = 'card' }) {
   const file = useStoredPreview('admin/documents/' + item.id + '/preview', item.updated_at)
   if (!file?.url)
     return file === null ? (
       <small>Preview unavailable. Use Download PDF.</small>
     ) : (
-      <small>Loading cover…</small>
+      <small>Loading PDF…</small>
     )
   return (
-    <MediaPreview variant="card" title={item.title} src={file.url} stored={file} name={file.name} />
+    <MediaPreview
+      variant={variant}
+      title={item.title}
+      src={file.url}
+      stored={file}
+      name={file.name}
+    />
   )
 }
 
@@ -349,6 +370,7 @@ function ProgressiveImage({ src, fallback, alt = '', onError }) {
 
 function Preview({ src, photo = false, title, name, variant, stored }) {
   const [open, show] = useState(false)
+  const [page, turn] = useState(1)
   const [broken, fail] = useState(false)
   const [failedThumb, markFailed] = useState(false)
   const thumb = !failedThumb && stored?.thumbnail_url
@@ -356,7 +378,7 @@ function Preview({ src, photo = false, title, name, variant, stored }) {
   const tile = (variant === 'hero' ? medium : thumb) || src
   const local = src.startsWith('blob:')
   const { doc, href, size, error, progress } = useDocument(
-    !photo && (open || local) ? src : null,
+    !photo && (open || local || variant === 'panel') ? src : null,
     stored?.size,
   )
   const bytes = stored?.size || size
@@ -373,6 +395,34 @@ function Preview({ src, photo = false, title, name, variant, stored }) {
   }
   const download = <DownloadFile href={href || src} name={name} title={title} />
   const card = variant === 'card'
+  if (variant === 'panel') {
+    if (error) return <p>Preview unavailable. Download the PDF to view it.</p>
+    if (!doc) return <p role="status">Loading PDF…</p>
+    return (
+      <div className="kb-pdf">
+        <Page key={page} doc={doc} number={page} />
+        <div className="kb-page-tools">
+          <IconBtn
+            icon={ChevronLeft}
+            label="Previous page"
+            disabled={page === 1}
+            onClick={() => turn(page - 1)}
+          />
+          <span aria-live="polite">
+            Page {page} of {doc.numPages}
+          </span>
+          <IconBtn
+            icon={ChevronRight}
+            label="Next page"
+            disabled={page === doc.numPages}
+            onClick={() => turn(page + 1)}
+          />
+          <IconBtn icon={Expand} label="Expand PDF" onClick={() => show(true)} />
+        </div>
+        {open && <Viewer {...{ src, title, doc, download, page }} close={() => show(false)} />}
+      </div>
+    )
+  }
   return (
     <div className={'media-item media-' + variant}>
       <button

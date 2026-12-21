@@ -82,6 +82,7 @@
 .editor .spec-group label {
   margin-top: 0;
 }
+.manual-coverage .btn[aria-pressed='true'],
 .model-tools .review-filter[aria-pressed='true'] {
   border-color: var(--blue);
   color: var(--blue);
@@ -235,4 +236,13 @@
   .model-form .model-pair {
     grid-template-columns: 1fr;
   }
+}
+.manual-coverage {
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  color: var(--muted);
+  font-size: 13px;
 }

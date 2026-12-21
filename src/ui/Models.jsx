@@ -1,5 +1,6 @@
 import { PagedList } from './Pagination'
 import { isTestModel } from './machineRules'
+import { missingManuals, modelFiles } from './library'
 import { Attachment, ProfilePicker } from './Attachments'
 import { MediaPreview } from './MediaPreview'
 import { SeriesManager } from './Series'
@@ -204,6 +205,9 @@ export function ModelDirectory({
   const q = params.get('q') || '',
     series = params.get('series') || ''
   const catalogue = models.filter((m) => m.catalogued)
+  const visibleModels = catalogue.filter((m) => params.get('test') === '1' || !isTestModel(m))
+  const missing = new Set(missingManuals(visibleModels, modelFiles(visibleModels)))
+  const missingOnly = params.get('manual') === 'missing'
   const families = [...new Set(catalogue.map((m) => m.series))].sort()
   const selected = catalogue.find((m) => m.id === params.get('model'))
   const byModel = new Map()
@@ -217,10 +221,10 @@ export function ModelDirectory({
     else next.delete(k)
     change(next, { replace: true })
   }
-  const rows = catalogue
+  const rows = visibleModels
     .filter(
       (m) =>
-        (params.get('test') === '1' || !isTestModel(m)) &&
+        (!missingOnly || missing.has(m)) &&
         (!series || series === m.series) &&
         (!review || !m.specifications || m.specifications.review) &&
         (normalize([m.name, m.code, m.series, familiesByCode[m.series]].join(' ')).includes(
@@ -294,12 +298,26 @@ export function ModelDirectory({
             {params.get('test') === '1' ? 'Hide test models' : 'Show test models'}
           </Button>
         )}
-        {(q || series || review) && (
+        {(q || series || review || missingOnly) && (
           <Button onClick={() => change({}, { replace: true })}>Clear filters</Button>
         )}
         <span>
           {rows.length} {rows.length === 1 ? 'model' : 'models'}
         </span>
+      </div>
+      <div className="manual-coverage">
+        <span>
+          Operating manuals attached to {visibleModels.length - missing.size} of{' '}
+          {visibleModels.length} models
+        </span>
+        {(missing.size > 0 || missingOnly) && (
+          <Button
+            aria-pressed={missingOnly}
+            onClick={() => filter('manual', missingOnly ? '' : 'missing')}
+          >
+            Missing manuals ({missing.size})
+          </Button>
+        )}
       </div>
       <div className="card model-table">
         <Table

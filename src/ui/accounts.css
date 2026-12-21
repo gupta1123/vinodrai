@@ -170,3 +170,9 @@
     align-items: stretch;
   }
 }
+.account-identity {
+  container-type: inline-size;
+}
+@container (max-width: 480px) {
+  .account-identity > .detail-nav { padding-inline: 0; }
+}

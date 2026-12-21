@@ -1,3 +1,4 @@
+import { hiddenField } from './ui/machineDisplay'
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import { Select } from './ui/Pickers'
 import { Metrics } from './ui/Monitoring'
@@ -143,7 +144,7 @@ export function DetailNav({ tabs, current, count }) {
           </Menu.Root>
           <div className="choose-section">
             <Select
-              aria-label="Machine section"
+              aria-label={tabs.includes('machines') ? 'Customer section' : 'Machine section'}
               value={current}
               onChange={(e) => setParams({ tab: e.target.value })}
             >
@@ -212,8 +213,8 @@ export const title = (k) =>
     sync_state: 'Sync status',
     plc_details: 'PLC details',
   })[k] || k.replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase())
-const privateField = (k) =>
-  /(password|secret|token|api_key|base64|signed_url|photo_url|image_url)/i.test(k) ||
+const privateField = (k, value) =>
+  hiddenField(k, value) ||
   [
     'pagination',
     'download_url',
@@ -353,7 +354,7 @@ function Charts({ rows, section }) {
 function uniqueFields(record, summary) {
   return Object.fromEntries(
     Object.entries(record).filter(
-      ([k, v]) => !privateField(k) && (!Object.hasOwn(summary, k) || summary[k] !== v),
+      ([k, v]) => !privateField(k, v) && (!Object.hasOwn(summary, k) || summary[k] !== v),
     ),
   )
 }

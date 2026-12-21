@@ -1,3 +1,4 @@
+import { LocationFields } from './LocationFields'
 import React, { useState, useEffect } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
@@ -298,12 +299,10 @@ function Site({ site, c, close, app }) {
         }}
       >
         <div className="fields">
+          <LocationFields initial={{ country: site.country ?? c.country, region: site.region ?? c.region, city: site.city ?? c.city }} />
           {Object.entries({
             name: 'Factory name',
             address: 'Street address',
-            city: 'City',
-            region: 'State or province',
-            country: 'Country',
             contact: 'Factory contact',
             timezone: 'Time zone',
           }).map(([k, v]) => (
@@ -313,7 +312,7 @@ function Site({ site, c, close, app }) {
                 required={k === 'name'}
                 name={k}
                 maxLength={k === 'name' ? 100 : 200}
-                defaultValue={site[k] ?? (['country', 'city', 'region'].includes(k) ? c[k] : '')}
+                defaultValue={site[k] ?? ''}
                 placeholder={k === 'timezone' ? 'Asia/Kolkata' : ''}
               />
             </label>

@@ -104,3 +104,37 @@
 }
 
 .ledger .unit-link { display: inline-block; max-width: 100%; }
+
+.machine-entry:has(.registration-monitor) { gap: 0; }
+.registration-owner, .registration-monitor {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.registration-owner span { font-size: 12px; color: var(--muted); }
+.machine-entry .registration-extra {
+  border-top: 1px solid var(--line);
+  padding: 0;
+}
+.machine-entry section + .registration-extra { margin-top: 18px; }
+.machine-entry .registration-extra summary { min-height: 48px; }
+.registration-extra[open] summary svg { transform: rotate(180deg); }
+.registration-extra section { padding-bottom: 16px; }
+.registration-monitor {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  font-size: 13px;
+}
+.machine-entry .model-default { margin-top: -10px; }
+.machine-entry .pair { align-items: start; }
+.machine-entry .picked-model > div { min-width: 0; overflow-wrap: anywhere; }
+.machine-entry .catalogue-search { position: relative; }
+.machine-entry .catalogue-search input { padding-right: 36px; }
+.catalogue-search > svg { position: absolute; right: 12px; bottom: 13px; width: 17px; height: 17px; pointer-events: none; }
+.registration-success { padding: 24px; display: grid; gap: 14px; overflow-wrap: anywhere; }
+.registration-success p { margin: 0 0 6px; color: var(--muted); font-size: 14px; }
+.machine-content > .stack + .installation-summary,
+.machine-content > .live + .installation-summary {
+  margin-top: 16px;
+}

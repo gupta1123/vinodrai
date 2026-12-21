@@ -1,4 +1,5 @@
 node_modules/
+src/generated-locations/
 dist/
 .DS_Store
 .env

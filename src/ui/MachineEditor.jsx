@@ -6,7 +6,7 @@ import { Select, ModelInput } from './Pickers'
 import DatePicker from './CalendarField'
 import { Attachment, ProfilePicker } from './Attachments'
 import { MediaPreview, useStoredPreview } from './MediaPreview'
-import { registerable, stageNames, configLabel, fuels, warranty } from './machineRules'
+import { registerable, stageNames, configLabel, fuels } from './machineRules'
 import './machine-editor.css'
 
 export function InstallationPhoto({ x, model }) {
@@ -56,7 +56,7 @@ function Connections({ x }) {
     </>
   )
 }
-function ModelInfo({ model }) {
+function ModelInfo({ model, registering }) {
   if (!model) return null
   const s = model.specifications
   return (
@@ -82,18 +82,35 @@ function ModelInfo({ model }) {
               s.configurations.length +
                 (s.configurations.length === 1 ? ' configuration' : ' configurations'),
             s?.load_hp && s.load_hp + ' HP',
-            model.files?.manual && 'Manual',
+            model.capacity_litres && model.capacity_litres.toLocaleString('en-IN') + ' L',
+            !registering && model.files?.manual && 'Manual',
             model.files?.sheet && 'Specification sheet',
           ]
             .filter(Boolean)
             .join(' · ')}
         </small>
+        {registering && (
+          <small>
+            {model.files?.manual ? 'Includes the model manual. ' : ''}
+            Model specifications and published guides follow this machine automatically.
+          </small>
+        )}
         {s?.review && <small>Check before assigning · {s.review}</small>}
       </div>
     </div>
   )
 }
-export function MachineEditor({ x, models, customers, profiles, lifecycle, telemetryMode }) {
+function OptionalSection({ title, editing, children }) {
+  if (editing) return <section><h3>{title}</h3>{children}</section>
+  return (
+    <details className="registration-extra">
+      <summary>{title}<ChevronDown /></summary>
+      <section>{children}</section>
+    </details>
+  )
+}
+
+export function MachineEditor({ x, models, customers, machines, profiles, lifecycle, telemetryMode }) {
   const editing = !!x.id
   const list = models.filter(registerable)
   const initial = list.find((m) => m.id === x.model_id)
@@ -104,7 +121,13 @@ export function MachineEditor({ x, models, customers, profiles, lifecycle, telem
   const [status, setStatus] = useState(x.status || 'ACTIVE')
   const [fuel, setFuel] = useState(x.fuel_type || initial?.default_fuel_type || '')
   const [advanced, show] = useState(false)
-  const sites = customers.find((c) => c.id === owner)?.customer_locations || []
+  const customer = customers.find((c) => c.id === owner)
+  const sites = customer?.customer_locations || []
+  const locked = !editing && !!x.customer && customer?.active !== false && !!customer
+  const [serial, setSerial] = useState(x.serial_number || '')
+  const duplicate = serial.trim() && machines.some(m =>
+    m.id !== x.id && m.serial_number?.trim().toUpperCase() === serial.trim().toUpperCase()
+  )
   const [site, pickSite] = useState(x.installation?.location_id || '')
   const d = x.installation || {}
   const transfer = editing && owner !== x.customer
@@ -120,9 +143,15 @@ export function MachineEditor({ x, models, customers, profiles, lifecycle, telem
   return (
     <div className="machine-entry">
       <section>
-        <h3>Machine details</h3>
+        {locked ? (
+          <div className="registration-owner">
+            <span>Registering for</span>
+            <strong>{customer.name}</strong>
+            <input type="hidden" name="tenant_id" value={owner} />
+          </div>
+        ) : (
         <label>
-          Customer
+          Customer *
           <Select
             name="tenant_id"
             required
@@ -146,6 +175,7 @@ export function MachineEditor({ x, models, customers, profiles, lifecycle, telem
               ))}
           </Select>
         </label>
+        )}
         {editing && !lifecycle && (
           <small>Customer transfers require the lifecycle database update.</small>
         )}
@@ -166,23 +196,8 @@ export function MachineEditor({ x, models, customers, profiles, lifecycle, telem
         )}
         {!transfer && (
           <>
-            <div className="pair">
-              <label>
-                Serial number
-                <input
-                  name="serial_number"
-                  required
-                  defaultValue={x.serial_number || ''}
-                  autoComplete="off"
-                />
-              </label>
-              <label>
-                Nickname (optional)
-                <input name="nickname" defaultValue={x.nickname || ''} />
-              </label>
-            </div>
-            <label>
-              Model
+            <label className="catalogue-search">
+              Machine model *
               <ModelInput
                 key={revision}
                 required={status !== 'DEACTIVATED' || !!initial}
@@ -190,6 +205,7 @@ export function MachineEditor({ x, models, customers, profiles, lifecycle, telem
                 defaultValue={model?.code}
                 onPick={choose}
               />
+              <ChevronDown aria-hidden="true" />
             </label>
             <input type="hidden" name="model_id" value={model?.id || ''} />
             {!initial && editing && !model && (
@@ -211,16 +227,37 @@ export function MachineEditor({ x, models, customers, profiles, lifecycle, telem
               </small>
             )}
             {model ? (
-              <ModelInfo model={model} />
+              <ModelInfo model={model} registering={!editing} />
             ) : (
               <small>
-                Choose a suggestion. For a custom build,{' '}
+                {list.length ? 'Choose a model from the catalogue. ' : 'No models available. '}
+                Missing a model?{' '}
                 <Link className="text-link" to="/catalogue/new">
-                  register its model first
+                  Add it to the catalogue
                 </Link>
                 .
               </small>
             )}
+            <div className="pair">
+              <label>
+                Serial number *
+                <input
+                  name="serial_number"
+                  required
+                  placeholder="As shown on the machine"
+                  value={serial}
+                  onChange={e => setSerial(e.target.value)}
+                  ref={node => node?.setCustomValidity(duplicate ? 'This serial number is already registered.' : '')}
+                  aria-invalid={!!duplicate}
+                  autoComplete="off"
+                />
+                {duplicate && <small role="alert">This serial number is already registered.</small>}
+              </label>
+              <label>
+                Nickname (optional)
+                <input name="nickname" placeholder="e.g. Line 2" defaultValue={x.nickname || ''} />
+              </label>
+            </div>
             {lifecycle && options.length > 0 && (
               <label>
                 Installed configuration
@@ -228,7 +265,7 @@ export function MachineEditor({ x, models, customers, profiles, lifecycle, telem
                   name="site_configuration"
                   key={model.id}
                   defaultValue={
-                    model.id === initial?.id && d.configuration ? configValue(d.configuration) : ''
+                    model.id === initial?.id && d.configuration ? configValue(d.configuration) : !editing && options.length === 1 ? configValue(options[0]) : ''
                   }
                 >
                   <option value="">Not recorded</option>
@@ -251,14 +288,21 @@ export function MachineEditor({ x, models, customers, profiles, lifecycle, telem
                 ))}
               </Select>
             </label>
-            <InstallationPhoto x={x} model={model} />
+            {!editing && model?.default_fuel_type && (
+              <small className="model-default">Model default is {fuels[model.default_fuel_type] || model.default_fuel_type}. Changes apply only to this machine.</small>
+            )}
+            {editing && <InstallationPhoto x={x} model={model} />}
           </>
         )}
       </section>
       {!transfer && (
         <>
-          <section>
-            <h3>Installation</h3>
+          {!editing && (
+            <OptionalSection title="Installation photo (optional)">
+              <InstallationPhoto x={x} model={model} />
+            </OptionalSection>
+          )}
+          <OptionalSection editing={editing} title={editing ? 'Installation' : 'Installation details (optional)'}>
             {lifecycle && (
               <>
                 {sites.length > 0 && (
@@ -351,10 +395,9 @@ export function MachineEditor({ x, models, customers, profiles, lifecycle, telem
                 {!model && ' (only access will change)'}
               </label>
             )}
-          </section>
+          </OptionalSection>
           {lifecycle && (
-            <section>
-              <h3>Warranty and service</h3>
+            <OptionalSection editing={editing} title={editing ? 'Warranty and service' : 'Warranty and service (optional)'}>
               <div className="pair">
                 <label>
                   Warranty starts
@@ -387,8 +430,15 @@ export function MachineEditor({ x, models, customers, profiles, lifecycle, telem
                   defaultValue={d.running_hours ?? ''}
                 />
               </label>
-            </section>
+            </OptionalSection>
           )}
+          {!editing ? (
+            <div className="registration-monitor">
+              <strong>Monitoring is off</strong>
+              <small>Set up the connection in machine settings after registration.</small>
+              <input type="hidden" name="corvina_profile_name" value={model?.specifications?.monitoring_profile || ''} />
+            </div>
+          ) : (
           <section>
             <h3>Monitoring</h3>
             <small>
@@ -459,6 +509,7 @@ export function MachineEditor({ x, models, customers, profiles, lifecycle, telem
               </div>
             </details>
           </section>
+          )}
         </>
       )}
     </div>
@@ -468,38 +519,19 @@ function configValue({ litres, count, arm }) {
   return JSON.stringify({ litres, count, arm })
 }
 
-export function InstallationSummary({ m }) {
-  const d = m.installation || {}
-  const state = warranty(d, new Date().toLocaleDateString('sv-SE'))
-  const fields = [
-    ['Access', m.status === 'DEACTIVATED' ? 'Inactive' : 'Active'],
-    ['Stage', stageNames[d.stage]],
-    ['Factory', d.location],
-    ['Configuration', d.configuration && configLabel(d.configuration)],
-    ['Fuel', fuels[m.fuel_type]],
-    ['Dispatched', d.dispatch_date],
-    ['Installed', d.installation_date],
-    ['Commissioned', m.commissioning_date],
-    [
-      'Warranty',
-      d.warranty_end && [state, d.warranty_start, d.warranty_end].filter(Boolean).join(' · '),
-    ],
-    ['Service contact', d.service_contact],
-    ['Running hours', d.running_hours],
-  ]
+export function MachineFacts({ title, rows }) {
+  if (!rows.length) return null
   return (
-    <div className="card installation-summary">
-      <h3>Installation</h3>
+    <section className="card installation-summary">
+      <h3>{title}</h3>
       <dl>
-        {fields
-          .filter(([, v]) => v != null && v !== '')
-          .map(([k, v]) => (
-            <div key={k}>
-              <dt>{k}</dt>
-              <dd>{v}</dd>
-            </div>
-          ))}
+        {rows.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
       </dl>
-    </div>
+    </section>
   )
 }

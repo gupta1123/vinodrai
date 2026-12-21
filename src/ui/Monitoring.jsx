@@ -110,21 +110,9 @@ export function Fleet({ data, units, children }) {
     </div>
   )
 }
-export function Readings({ data, m, canInvestigate, details }) {
+export function Readings({ data, m, canInvestigate }) {
   const d = { ...m, ...data.machine, ...data }
   const snapshot = d.latest_snapshot || d.live_snapshot || d.snapshot || {}
-  const {
-    latest_snapshot,
-    snapshot: raw,
-    live_snapshot,
-    machine,
-    active_breakdown_count,
-    connectivity_status,
-    run_status,
-    last_seen_at,
-    stale_threshold_seconds,
-    ...other
-  } = { ...data.machine, ...data }
   const fault = d.active_breakdown_count
   return (
     <div className="stack">
@@ -165,16 +153,6 @@ export function Readings({ data, m, canInvestigate, details }) {
           <div className="empty">No readings received yet.</div>
         )}
       </section>
-      <details className="card disclosure">
-        <summary>Machine specifications and diagnostics</summary>
-        {stale_threshold_seconds != null && (
-          <p>Readings are marked outdated after {duration(stale_threshold_seconds)}.</p>
-        )}
-        {details({
-          ...other,
-          ...(Object.keys(snapshot).length ? { snapshot } : {}),
-        })}
-      </details>
     </div>
   )
 }

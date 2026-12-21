@@ -113,7 +113,7 @@ export function ModelInput({ models, defaultValue, onPick, required = true }) {
   const matches = models.filter((m) =>
     normalizeModel([m.name, m.code, m.series].join(' ')).includes(normalizeModel(value)),
   )
-  const visible = open && matches.length > 0
+  const visible = open
   function choose(m) {
     mark(true)
     set(m.code || m.name)
@@ -127,6 +127,7 @@ export function ModelInput({ models, defaultValue, onPick, required = true }) {
         <input
           ref={ref}
           name="model"
+          placeholder="Search the catalogue by model or series"
           required={required}
           autoComplete="off"
           value={value}
@@ -134,8 +135,8 @@ export function ModelInput({ models, defaultValue, onPick, required = true }) {
           aria-expanded={visible}
           aria-autocomplete="list"
           aria-controls={id}
-          aria-activedescendant={visible ? id + index : undefined}
-          onFocus={() => show(true)}
+          aria-activedescendant={visible && matches[index] ? id + index : undefined}
+          onFocus={(event) => { event.target.select(); show(true) }}
           onClick={() => show(true)}
           onBlur={() => show(false)}
           onChange={(e) => {
@@ -175,6 +176,7 @@ export function ModelInput({ models, defaultValue, onPick, required = true }) {
             if (e.target.name === 'model') e.preventDefault()
           }}
         >
+          {!matches.length && <div className="sc-item" role="status">No matching models. Try a different name or series.</div>}
           {matches.map((m, i) => (
             <div
               key={m.id}

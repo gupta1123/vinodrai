@@ -8,7 +8,6 @@ import {
   Factory,
   LayoutDashboard,
   TriangleAlert,
-  Activity,
   Layers,
   BookOpen,
   Headphones,
@@ -34,7 +33,6 @@ const primary = [
   ['fleet', 'Overview', LayoutDashboard],
   ['customers', 'Customers', Users, 'Operations'],
   ['machines', 'Machines', Factory],
-  ['monitor', 'Fleet Monitor', Activity],
   ['breakdowns', 'Breakdowns', TriangleAlert, 'Service'],
   ['maintenance', 'Maintenance', Wrench],
   ['catalogue', 'Machine Models', Layers, 'Resources'],
@@ -99,7 +97,7 @@ export function Sidebar({ section, menu, expand, compact, collapse, db, edit, th
   const current = setupLinks.some(([key]) => section === key)
     ? 'settings'
     : section === 'events'
-      ? 'monitor'
+      ? 'machines'
       : section
   const name = db.user.name || db.user.username || db.user.email || 'Account'
   const initials = name
@@ -261,7 +259,7 @@ export function Topbar({ db, section, back, pathname, expand, slot, edit, dark, 
             {sections.find(([k]) => k === section)?.[1] || words(section)}
           </Link>
         ) : section === 'events' ? (
-          <Link to="/monitor">Fleet Monitor</Link>
+          <Link to="/machines">Machines</Link>
         ) : setupLinks.some(([key]) => key === section) ? (
           <Link to="/settings">Settings</Link>
         ) : (

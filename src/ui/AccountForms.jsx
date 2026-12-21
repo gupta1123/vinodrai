@@ -1,3 +1,4 @@
+import { LocationFields, PhoneField } from './LocationFields'
 import React, { useState, useContext } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from './Controls'
@@ -67,6 +68,7 @@ const identity = {
   autoComplete: 'off',
 }
 export function CustomerFields({ app, x, editing, PasswordChoice }) {
+  const [country, setCountry] = useState(x.country ?? "India")
   const ready = app.accountsReady
   const [name, setName] = useState(x.company_name || ''),
     [contact, setContact] = useState(x.contact_name || ''),
@@ -95,16 +97,9 @@ export function CustomerFields({ app, x, editing, PasswordChoice }) {
           </small>
         ))}
         {ready && (
-          <>
-            <div className="pair">
-              {field('country', 'Country', x, !editing)}
-              {field('region', 'State or province', x)}
-            </div>
-            <div className="pair">
-              {field('city', 'City', x, !editing)}
-              {field('postal_code', 'Postal code', x)}
-            </div>
-          </>
+          <LocationFields customers={app.customers} initial={x} required={!editing} onCountry={setCountry}>
+            {field('postal_code', 'Postal code', x)}
+          </LocationFields>
         )}
         {field('contact_email', 'Company email', x, !ready, 'email')}
         {ready && (
@@ -114,7 +109,7 @@ export function CustomerFields({ app, x, editing, PasswordChoice }) {
               {field('address', 'Registered address', x)}
               <div className="pair">
                 {field('tax_id', 'Tax ID or GSTIN', x)}
-                {field('company_phone', 'Company phone', x, false, 'tel')}
+                <PhoneField name="company_phone" country={country} label="Company phone" initial={x.company_phone} />
               </div>
               <label>
                 Internal notes
@@ -129,15 +124,12 @@ export function CustomerFields({ app, x, editing, PasswordChoice }) {
         {field('contact_name', 'Full name', x, true, 'text', {
           onChange: (e) => setContact(e.target.value),
         })}
-        {field('contact_phone', 'Mobile with country code', x, !editing, 'tel', {
-          placeholder: '+91 98765 43210',
-          pattern: '[+]?[0-9 ][0-9 ]{5,23}',
-          onChange: (e) => setPhone(e.target.value),
-        })}
+        <PhoneField name="contact_phone" country={country} label="Mobile" required={!editing}
+          initial={x.contact_phone} onChange={setPhone} />
         {ready && (
           <div className="pair">
             {field('designation', 'Designation', x)}
-            {field('whatsapp', 'WhatsApp if different', x, false, 'tel')}
+            <PhoneField name="whatsapp" country={country} label="WhatsApp if different" initial={x.whatsapp} />
           </div>
         )}
       </section>

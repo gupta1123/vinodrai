@@ -281,7 +281,6 @@ const sections = [
   'maintenance',
   'energy',
   'breakdowns',
-  'support',
   'exports',
   'events',
   'audit-logs',
@@ -296,7 +295,6 @@ const paths = [
   'catalogue',
   'catalogue/new',
   'fleet',
-  'monitor',
   'maintenance',
   'settings',
   'breakdowns',
@@ -451,7 +449,7 @@ try {
   await p.getByRole('option', { name: 'Range', exact: true }).click()
   await field('model_code').fill('en 2000')
   await p.getByText('This model code is already in use.').waitFor()
-  await field('model_code').fill('TEST 1200')
+  await field('model_code').fill('EN 1200')
   await field('display_name').fill('Test model 1200')
   await field('litres_0').fill('1200')
   await field('count_0').fill('2')
@@ -478,7 +476,7 @@ try {
   assert.ok(savedFiles.manual.file_base64)
   assert.equal(savedFiles.sheet.name, 'spec.pdf')
   assert.equal(await p.locator('.model-downloads a').count(), 2)
-  await p.locator('.model-photo').waitFor()
+  await p.locator('dialog .model-preview img').first().waitFor()
   assert.equal(fixtures['admin/machine-models'].data.at(-1).max_oven_temp_c, null)
   assert.equal(fixtures['admin/machine-models'].data.at(-1).specifications.configurations.length, 2)
   await tap('Edit model')
@@ -497,7 +495,8 @@ try {
   await p.locator('.model-title').filter({ hasText: 'Test model 1200' }).click()
   await p.locator('dialog').getByRole('button', { name: 'Add machine' }).click()
   await field('serial_number').waitFor()
-  assert.equal(await field('model').inputValue(), 'TEST 1200')
+  assert.equal(await field('model').inputValue(), 'EN 1200')
+  await p.getByText('Installation photo (optional)').click()
   await p.getByText('Using model photo').waitFor()
   await field('asset_photo').setInputFiles('public/CS-5000.png')
   await tap('Remove machine photo')
@@ -507,13 +506,13 @@ try {
   await p.locator('form.editor .sc-trigger').first().click()
   await p.locator('.sc-item[data-value=b]').click()
   await field('serial_number').fill('DEMO-001')
-  await tap('Create machine')
+  await tap('Register machine')
   await p.waitForURL(/catalogue/)
   assert.equal(registered.model_id, 'new-model')
   assert.equal(registered.corvina_profile_name, 'Shared oven')
   assert.equal(registered.photo.name, 'CS-5000.png')
   await go('catalogue')
-  await tap('Actions for TEST 1200')
+  await tap('Actions for EN 1200')
   await p.getByRole('menuitem', { name: 'Duplicate model' }).click()
   await field('model_code').waitFor()
   assert.equal(await field('model_code').inputValue(), '')
@@ -630,8 +629,15 @@ try {
   await rail.getByRole('link', { name: 'Maintenance' }).click()
   await p.getByText('View maintenance', { exact: true }).first().click()
   await p.waitForURL('**/machines/m?tab=maintenance')
-  await rail.getByRole('link', { name: 'Fleet Monitor' }).click()
+  assert.equal(await rail.getByRole('link', { name: 'Fleet Monitor' }).count(), 0)
+  await rail.getByRole('link', { name: 'Machines', exact: true }).click()
   await p.locator('a[href="/events"]').first().waitFor()
+  await p.goto(base + 'monitor?series=EN&view=grid')
+  await p.waitForURL(url => url.pathname === '/machines' && url.searchParams.get('access') === 'ACTIVE')
+  assert.equal(new URL(p.url()).searchParams.get('series'), 'EN')
+  assert.equal(new URL(p.url()).searchParams.get('view'), 'grid')
+  await tap('Clear filters')
+  await tap('List view')
   await tap('Collapse sidebar')
   await shot('collapsed-rail')
   assert.equal((await rail.boundingBox()).width, 56)
@@ -658,10 +664,6 @@ try {
   await tap('Inspect E-003')
   await p.getByText('Technical details', { exact: true }).waitFor()
   await p.keyboard.press('Escape')
-  await go('machines/m?tab=support')
-  await p.getByText('Correcting a mould fault').waitFor()
-  await p.getByPlaceholder('Search title or fault code').fill('not-a-fault')
-  await p.getByText('No matching documents.').waitFor()
   await go('machines/m?tab=production')
   await p.locator('.trend').waitFor()
   await go('machines/m')
@@ -720,7 +722,7 @@ try {
   await tap('Edit machine')
   await p.locator('dialog').waitFor()
   await check('edit-machine')
-  await p.locator('dialog .sc-date').click()
+  await p.locator('dialog .sc-date').first().click()
   await p.locator('dialog .rdp-day_button').first().waitFor()
   await checkNeutral('dialog[open]')
   await shot('drawer-calendar')
@@ -733,11 +735,17 @@ try {
   await tap('Cancel')
   await go('customers/b?tab=users')
   await tap('Manage access')
-  await p.locator('fieldset').waitFor()
+  await p.locator('dialog .account-grants').waitFor()
   await check('access')
   await tap('Cancel')
   for (const role of ['CLIENT_ADMIN', 'CLIENT_USER']) {
     user.role = role
+    if (role === 'CLIENT_ADMIN') {
+      await go('machines/m?tab=support')
+      await p.getByText('Correcting a mould fault').waitFor()
+      await p.getByPlaceholder('Search title or fault code').fill('not-a-fault')
+      await p.getByText('No matching documents.').waitFor()
+    }
     fixtures['auth/me'].permissions = [{ machine_id: 'm', allowed_modules: ['ENERGY'] }]
     for (const route of [
       'machines',
@@ -753,7 +761,9 @@ try {
   console.log('Total checks', checks)
   assert.deepEqual(errors, [])
   assert.deepEqual([...failures], [])
+  console.log("All responsive assertions passed")
 } finally {
+  await p.close()
   await browser.close()
-  await new Promise((done) => server.httpServer.close(done))
+  await server.close()
 }

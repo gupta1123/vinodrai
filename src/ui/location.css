@@ -1,0 +1,23 @@
+.location-grid {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:16px;
+  grid-column:1/-1;
+}
+.location-grid label,.phone-field,.custom-place { min-width:0; }
+.phone-field,.custom-place {display:grid; gap:7px; align-content:start;}
+.phone-parts { display:grid; grid-template-columns: 88px minmax(0,1fr); gap:8px; }
+.phone-parts select,.location-grid select { width:100%; min-width:0; text-overflow:ellipsis; }
+.custom-place button {justify-self:start; font-size:13px;}
+.password .choices { display:grid; grid-template-columns:minmax(0,1fr); gap:6px; min-width:0; }
+.password .choices button {width:100%; min-width:0; padding:8px 12px; white-space:normal; overflow-wrap:anywhere; letter-spacing:0; text-align:left; justify-content:flex-start;}
+@media(max-width:640px){ .location-grid {grid-template-columns:minmax(0,1fr);} }
+.dial-picker { position:relative; min-width:0; }
+.phone-parts .dial-picker select { color:transparent; appearance:none; cursor:pointer; }
+.dial-picker select option { color:CanvasText; background:Canvas; }
+.dial-picker span { position:absolute; inset:0 12px; display:flex; align-items:center; justify-content:space-between; pointer-events:none; font-size:14px; }
+.dial-picker span::after { content:""; width:6px; height:6px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:translateY(-2px) rotate(45deg); }
+@media(max-width:440px) {
+  .password .secret:has(input[type="text"]) { display:grid; height:auto; grid-template-columns:minmax(0,1fr) auto; gap:0; justify-items:end; }
+  .password .secret:has(input[type="text"]) input { grid-column:1/-1; width:100%; padding-right:4px; }
+}

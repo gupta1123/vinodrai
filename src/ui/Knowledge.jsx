@@ -14,16 +14,18 @@ import {
 import { Button, Drawer, Tabs, SearchField, ActionMenu } from './Controls'
 import { Select } from './Pickers'
 import { PagedList } from './Pagination'
-import { DocumentPreview, MediaPreview } from './MediaPreview'
+import { DocumentPreview, MediaPreview, downloadFile } from './MediaPreview'
 import { Contact } from './Resources'
-import { applicable, modelFiles, audience } from './library'
+import { MachinePicker } from './MachinePicker'
+import { applicable, machineLabel, modelFiles, audience, hasContact, publication } from './library'
 import { api } from '../api'
+import { Link } from 'react-router-dom'
 import './knowledge.css'
 
 const types = {
+  MANUAL: ['Documents', 'Add document', FileText],
   FAQ: ['FAQs', 'Add FAQ', CircleHelp],
-  MANUAL: ['Manuals & Documents', 'Upload document', FileText],
-  TROUBLESHOOTING: ['Troubleshooting', 'Add guide', Wrench],
+  TROUBLESHOOTING: ['Troubleshooting', 'Add troubleshooting guide', Wrench],
 }
 function Choice({ name, value, set, options, placeholder }) {
   return (
@@ -37,7 +39,7 @@ function Choice({ name, value, set, options, placeholder }) {
     </Select>
   )
 }
-function Body({ item: d }) {
+function Body({ item: d, variant = 'card' }) {
   return (
     <div className="kb-body">
       {d.content && d.content !== d.steps?.join('\n') && <p>{d.content}</p>}
@@ -50,19 +52,19 @@ function Body({ item: d }) {
       )}
       {d.download_url ? (
         <MediaPreview
-          variant="card"
+          variant={variant}
           src={d.download_url}
           title={d.title}
           name={d.file_name || d.title}
           stored={d.file || d}
         />
       ) : (
-        d.file_name && <DocumentPreview item={d} />
+        d.file_name && <DocumentPreview item={d} variant={variant} />
       )}
     </div>
   )
 }
-function CustomerView({ data, full }) {
+function CustomerView({ data, full, close }) {
   const [section, show] = useState(full ? 'docs' : 'faq')
   const items = data.documents.filter((d) =>
     section === 'docs' ? d.doc_type === 'MANUAL' : d.doc_type !== 'MANUAL',
@@ -74,28 +76,47 @@ function CustomerView({ data, full }) {
         set={show}
         items={[
           ...(full ? [['docs', 'Documents']] : []),
-          ['faq', 'Troubleshooting FAQ'],
+          ['faq', 'FAQs & troubleshooting'],
           ['contact', 'Contact Us'],
         ]}
       />
       {section === 'contact' ? (
-        <Contact info={data.contact} />
+        <>
+          {data.contact && <Contact info={data.contact} />}
+          {!hasContact(data.contact) && <p>No support details available.</p>}
+          <Link className="text-link" to="/contact" onClick={close}>
+            Manage support contact
+          </Link>
+        </>
       ) : (
         <>
-          {!items.length && <p>No {section === 'docs' ? 'documents' : 'questions'} available.</p>}
-          {items.map((d) => (
-            <details key={d.id} className="kb-preview-row" open={section === 'docs'}>
-              <summary>
-                {d.model_attachment === 'manual'
-                  ? 'Operating manual'
-                  : d.model_attachment === 'sheet'
-                    ? 'Specification sheet'
-                    : d.title}
-                <ChevronDown />
-              </summary>
-              <Body item={d} />
-            </details>
-          ))}
+          {!items.length && (
+            <p>No {section === 'docs' ? 'documents' : 'help articles'} available.</p>
+          )}
+          {items.map((d) =>
+            d.download_url && section === 'docs' ? (
+              <Body
+                key={d.id}
+                item={{
+                  ...d,
+                  title:
+                    d.model_attachment === 'manual'
+                      ? 'Operating manual'
+                      : d.model_attachment === 'sheet'
+                        ? 'Specification sheet'
+                        : d.title,
+                }}
+              />
+            ) : (
+              <details key={d.id} className="kb-preview-row" open={section === 'docs'}>
+                <summary>
+                  {d.title}
+                  <ChevronDown />
+                </summary>
+                <Body item={d} />
+              </details>
+            ),
+          )}
         </>
       )}
     </>
@@ -109,24 +130,30 @@ function Preview({ app, units, initial, close, Remote }) {
   const users = customer?.users || []
   const selected = users.find((u) => u.id === person) || users.find((u) => u.is_active) || users[0]
   return (
-    <Drawer title="Preview as customer" close={close}>
+    <Drawer title="Customer view" close={close}>
       <div className="fields kb-preview">
-        <label>
-          Machine
-          <Choice
-            name="Preview machine"
-            value={id}
-            set={(v) => {
-              pick(v)
-              choose('')
-            }}
-            options={units.map((u) => [u.id, u.code + ' · ' + u.modelName])}
-          />
-        </label>
+        <small>Preview based on saved permissions. This does not test sign-in.</small>
+        {units.length === 1 ? (
+          <strong>{machineLabel(m, app)}</strong>
+        ) : (
+          <label>
+            Machine
+            <MachinePicker
+              label="Preview machine"
+              machines={units}
+              app={app}
+              value={id}
+              onPick={(v) => {
+                pick(v)
+                choose('')
+              }}
+            />
+          </label>
+        )}
         {selected ? (
           <>
             <label>
-              {customer.name} · User
+              {customer.name} · Preview as
               <Choice
                 name="Preview user"
                 value={selected.id}
@@ -141,16 +168,19 @@ function Preview({ app, units, initial, close, Remote }) {
                 const full = access === 'full'
                 return (
                   <>
+                    <div className="kb-access">
+                      {user.role === 'CLIENT_ADMIN' ? 'Client admin' : 'Client user'} ·{' '}
+                      {full ? 'Documents access enabled' : 'General help only'}
+                    </div>
                     {!full && (
                       <p>
                         {access === 'general'
-                          ? 'Documents access is off.'
-                          : 'This machine is unavailable to this user.'}{' '}
-                        Only general help is available.
+                          ? 'This user does not have permission to view documents.'
+                          : 'This machine is unavailable to this user.'}
                       </p>
                     )}
                     <Remote path={full ? 'machines/' + id + '/support' : 'support'}>
-                      {(data) => <CustomerView data={data} full={full} />}
+                      {(data) => <CustomerView data={data} full={full} close={close} />}
                     </Remote>
                   </>
                 )
@@ -167,13 +197,14 @@ function Preview({ app, units, initial, close, Remote }) {
 
 export function Knowledge({ app, Head, Remote, machine, model }) {
   const global = !machine && !model
-  const [kind, tab] = useState(global ? 'FAQ' : 'MANUAL')
+  const [kind, tab] = useState('MANUAL')
   const [state, status] = useState('')
   const [text, search] = useState('')
-  const [mid, selectModel] = useState('')
-  const [uid, selectUnit] = useState('')
+  const [scope, setScope] = useState('')
+  const mid = scope.startsWith('model:') ? scope.slice(6) : ''
+  const uid = mid || scope === 'general' ? '' : scope
   const [preview, show] = useState(false)
-  const [expanded, expand] = useState('')
+  const [resourceId, inspect] = useState(null)
   const models = app.models.filter((m) => m.catalogued)
   const selectedModel = model || app.model(mid)
   const units = app.machines.filter((m) => !selectedModel || m.model === selectedModel.id)
@@ -188,14 +219,31 @@ export function Knowledge({ app, Head, Remote, machine, model }) {
         doc_type: kind,
         machine_id: unit?.id,
         model: unit ? undefined : selectedModel?.code,
-        is_general: !unit && !selectedModel,
+        is_general: scope === 'general',
         replaces_slot: slot,
       },
     })
+  const files = modelFiles(models)
+  function target(d) {
+    if (d.archived) return 'Archived'
+    if (d.is_general) return 'All machines'
+    if (d.model) return machine ? 'From model' : d.model
+    if (machine) return 'This machine'
+    const m = app.machine(d.machine_id)
+    return m
+      ? (app.customer(m.customer)?.name || 'Machine') + ' · ' + m.code
+      : 'Machine unavailable'
+  }
+  const labels = {
+    published: 'Published',
+    draft: 'Draft',
+    replaced: 'Replaced',
+    archived: 'Archived',
+  }
   const actions = (
     <>
       <Button icon={Eye} disabled={!candidates.length} onClick={() => show(true)}>
-        Preview as customer
+        Preview customer view
       </Button>
       <Button primary icon={kind === 'MANUAL' ? Upload : Plus} onClick={() => create()}>
         {cta}
@@ -206,11 +254,7 @@ export function Knowledge({ app, Head, Remote, machine, model }) {
     try {
       const url = d.download_url || (await api('admin/documents/' + d.id + '/download')).url
       if (!url?.startsWith('https://')) throw Error('No downloadable PDF.')
-      const a = document.createElement('a')
-      a.href = url
-      a.target = '_blank'
-      a.rel = 'noopener noreferrer'
-      a.click()
+      await downloadFile(url, d.file_name || d.title + '.pdf')
     } catch (e) {
       app.tell(e.message)
     }
@@ -220,192 +264,268 @@ export function Knowledge({ app, Head, Remote, machine, model }) {
       {global ? (
         <Head title="Knowledge Base">{actions}</Head>
       ) : (
-        <div className="kb-actions">{actions}</div>
+        <div className="kb-actions">
+          <strong>{machine ? 'Machine resources' : 'Model resources'}</strong>
+          {actions}
+        </div>
       )}
-      <Tabs
-        items={Object.entries(types).map(([id, [name]]) => [id, name])}
-        value={kind}
-        set={(v) => {
-          tab(v)
-          search('')
-          expand('')
-        }}
-      />
-      <div className="kb-filter">
-        <SearchField
-          value={text}
-          set={search}
-          placeholder={
-            kind === 'TROUBLESHOOTING'
-              ? 'Search title or fault code'
-              : kind === 'FAQ'
-                ? 'Search FAQs'
-                : 'Search documents'
-          }
-        />
-        {global && (
-          <>
-            <Choice
-              name="Model"
-              value={mid}
-              set={(v) => {
-                selectModel(v)
-                selectUnit('')
-              }}
-              placeholder="All models"
-              options={models.map((m) => [m.id, m.code])}
-            />
-            <Choice
-              name="Machine"
-              value={uid}
-              set={selectUnit}
-              placeholder="All machines"
-              options={units.map((m) => [m.id, m.code])}
-            />
-          </>
-        )}
-        <Choice
-          name="Publication status"
-          value={state}
-          set={status}
-          placeholder="All statuses"
-          options={[
-            ['published', 'Published'],
-            ['draft', 'Draft'],
-            ...(global ? [['archived', 'Archived']] : []),
-          ]}
-        />
-      </div>
-      <Remote path={'admin/documents?doc_type=' + kind} all>
+      <Remote path="admin/documents" all>
         {(docs) => {
-          const files = kind === 'MANUAL' ? modelFiles(models) : []
-          const relevant = docs.filter((d) => applicable(d, unit, selectedModel))
+          const relevant = [...docs, ...files].filter((d) =>
+            scope === 'general' ? d.is_general && !d.archived : applicable(d, unit, selectedModel),
+          )
           const overridden = new Set(
             relevant
               .filter((d) => unit && d.machine_id === unit.id && d.published && d.replaces_slot)
               .map((d) => d.replaces_slot),
           )
-          const rows = [
-            ...relevant,
-            ...files.filter((d) => applicable(d, unit, selectedModel)),
-          ].filter((d) => {
-            const label = d.archived ? 'archived' : d.published ? 'published' : 'draft'
-            return (
-              (!state || state === label) &&
-              [
-                d.title,
-                d.content,
-                d.fault_code,
-                d.model,
-                d.file_name,
-                d.is_general ? 'general' : '',
-                app.machine(d.machine_id)?.code,
-              ]
-                .join(' ')
-                .toLowerCase()
-                .includes(text.trim().toLowerCase())
+          const current = relevant.find((d) => d.id === resourceId)
+          function edit(d, replace = false) {
+            if (
+              unit &&
+              (d.is_general || d.model) &&
+              !window.confirm(
+                'Changes will apply to ' +
+                  (d.is_general ? 'all machines' : 'all machines of model ' + d.model) +
+                  '. Continue?',
+              )
             )
+              return
+            inspect(null)
+            const options = replace ? { replaceFile: d.slot || 'file' } : {}
+            if (d.catalogue) app.edit('catalogue', d.catalogue, options)
+            else app.edit('documents', d, options)
+          }
+          const filtersVisible =
+            global || relevant.filter((d) => d.doc_type === kind).length > 5 || !!state || !!text
+          const rows = relevant.filter((d) => {
+            if (d.doc_type !== kind || (state && state !== publication(d, overridden))) return false
+            return [
+              d.title,
+              target(d),
+              d.content,
+              d.fault_code,
+              d.model,
+              d.file_name,
+              d.is_general ? 'all machines general' : '',
+              app.machine(d.machine_id)?.code,
+            ]
+              .join(' ')
+              .toLowerCase()
+              .includes(text.trim().toLowerCase())
           })
-          return rows.length ? (
-            <div className="card">
-              <PagedList
-                items={rows}
-                label={types[kind][0]}
-                resetKey={JSON.stringify([kind, mid, uid, state, text, app.revision])}
-              >
-                {(d) => {
-                  const inherited = d.model && unit
-                  const source = d.archived
-                    ? 'Archived'
-                    : d.is_general
-                      ? 'General'
-                      : d.model
-                        ? (inherited ? 'Inherited from ' : 'Model ') + d.model
-                        : 'Machine ' + (app.machine(d.machine_id)?.code || d.machine_id)
-                  const replaced = d.slot && overridden.has(d.slot)
-                  const opened = expanded === d.id
-                  const edit = () =>
-                    d.catalogue ? app.edit('catalogue', d.catalogue) : app.edit('documents', d)
-                  return (
-                    <div key={d.id} className="kb-entry">
-                      <div className="kb-row">
-                        <button
-                          type="button"
-                          aria-expanded={opened}
-                          className="kb-summary"
-                          onClick={() => expand(opened ? '' : d.id)}
-                        >
-                          <Icon />
-                          <span>
-                            <strong>{d.title}</strong>
-                            <small>
-                              {[
-                                source,
-                                d.fault_code,
-                                d.replaces_slot &&
-                                  'Replaces ' +
-                                    (d.replaces_slot === 'sheet'
-                                      ? 'specification sheet'
-                                      : 'operating manual'),
-                                d.file_name,
-                              ]
-                                .filter(Boolean)
-                                .join(' · ')}
-                            </small>
-                          </span>
-                          <ChevronDown />
-                        </button>
-                        {!d.archived && (
-                          <small className="kb-state">
-                            {replaced ? 'Overridden' : d.published ? 'Published' : 'Draft'}
-                          </small>
-                        )}
-                        <ActionMenu
-                          label={'Actions for ' + d.title}
-                          items={[
-                            ...(d.file_name || d.download_url
-                              ? [['Download PDF', Download, () => download(d)]]
-                              : []),
-                            ...(inherited && d.slot && !replaced
-                              ? [['Replace for this machine', Upload, () => create(d.slot)]]
-                              : []),
-                            ...(!d.archived
-                              ? [
-                                  [
-                                    d.catalogue
-                                      ? 'Edit model files'
-                                      : d.is_general
-                                        ? 'Edit general resource'
-                                        : inherited
-                                          ? 'Edit for entire model'
-                                          : 'Edit',
-                                    Pencil,
-                                    edit,
-                                  ],
-                                ]
-                              : []),
-                            ...(!d.catalogue && !d.archived
-                              ? [['Delete', Trash2, () => app.remove('documents', d), true]]
-                              : []),
-                          ]}
-                        />
-                      </div>
-                      {opened && <Body item={d} />}
+          return (
+            <>
+              {current && (
+                <Drawer
+                  kind="wide-panel kb-detail"
+                  title={current.title}
+                  close={() => inspect(null)}
+                >
+                  <div className="fields">
+                    <div className="kb-heading">
+                      <span>
+                        {current.archived
+                          ? 'Archived · Read only'
+                          : [target(current), labels[publication(current, overridden)]].join(' · ')}
+                      </span>
+                      {current.file_name && <small>{current.file_name}</small>}
+                      {current.fault_code && <small>Breakdown code · {current.fault_code}</small>}
                     </div>
-                  )
+                    <Body item={current} variant="panel" />
+                  </div>
+                  {(!current.archived || current.download_url || current.file_name) && (
+                    <footer className="kb-commands">
+                      {(current.download_url || current.file_name) && (
+                        <>
+                          <Button icon={Download} onClick={() => download(current)}>
+                            Download PDF
+                          </Button>
+                          {!current.archived && (
+                            <Button icon={Upload} onClick={() => edit(current, true)}>
+                              {current.catalogue ? 'Replace model PDF' : 'Replace PDF'}
+                            </Button>
+                          )}
+                        </>
+                      )}
+                      {unit && current.slot && !overridden.has(current.slot) && (
+                        <Button
+                          onClick={() => {
+                            inspect(null)
+                            create(current.slot)
+                          }}
+                        >
+                          Replace for this machine only
+                        </Button>
+                      )}
+                      {!current.archived && (
+                        <Button primary icon={Pencil} onClick={() => edit(current)}>
+                          {current.catalogue ? 'Edit model' : 'Edit'}
+                        </Button>
+                      )}
+                    </footer>
+                  )}
+                </Drawer>
+              )}
+              <Tabs
+                items={Object.entries(types).map(([id, [name]]) => [
+                  id,
+                  name,
+                  relevant.filter((d) => d.doc_type === id).length,
+                ])}
+                value={kind}
+                set={(v) => {
+                  tab(v)
+                  status('')
+                  search('')
+                  inspect(null)
                 }}
-              </PagedList>
-            </div>
-          ) : (
-            <div className="empty">
-              {text || state
-                ? 'No matching resources.'
-                : {
-                    FAQ: 'No FAQs yet.',
-                    MANUAL: 'No documents yet.',
-                    TROUBLESHOOTING: 'No guides yet.',
-                  }[kind]}
-            </div>
+              />
+              {filtersVisible && (
+                <div className="kb-filter">
+                  <SearchField
+                    value={text}
+                    set={search}
+                    placeholder={
+                      kind === 'TROUBLESHOOTING'
+                        ? 'Search title or fault code'
+                        : kind === 'FAQ'
+                          ? 'Search FAQs'
+                          : 'Search documents'
+                    }
+                  />
+                  {global && (
+                    <MachinePicker
+                      label="Applies to"
+                      models={models}
+                      machines={app.machines}
+                      app={app}
+                      value={scope}
+                      onPick={(v) => {
+                        setScope(v)
+                        status('')
+                      }}
+                    />
+                  )}
+                  <Choice
+                    name="Publication status"
+                    value={state}
+                    set={status}
+                    placeholder="All statuses"
+                    options={[
+                      ['published', 'Published'],
+                      ['draft', 'Draft'],
+                      ...(global && !scope ? [['archived', 'Archived']] : []),
+                      ...(unit && overridden.size ? [['replaced', 'Replaced']] : []),
+                    ]}
+                  />
+                </div>
+              )}
+              {rows.length ? (
+                <div className={global ? 'card kb-directory' : 'card kb-local'}>
+                  {global && (
+                    <div className="kb-columns" aria-hidden="true">
+                      <span>
+                        {{ MANUAL: 'Document', FAQ: 'Question', TROUBLESHOOTING: 'Guide' }[kind]}
+                      </span>
+                      <span>Applies to</span>
+                      <span>Status</span>
+                      <span>Actions</span>
+                    </div>
+                  )}
+                  <PagedList
+                    items={rows}
+                    label={types[kind][0]}
+                    resetKey={JSON.stringify([kind, scope, state, text, app.revision])}
+                  >
+                    {(d) => {
+                      const inherited = d.model && unit
+                      const source = target(d)
+                      const statusKey = publication(d, overridden)
+                      const replaced = statusKey === 'replaced'
+                      const assigned =
+                        global && !d.archived && d.machine_id && app.machine(d.machine_id)
+                      const more = [
+                        ...(inherited && d.slot && !replaced
+                          ? [['Replace for this machine only', Upload, () => create(d.slot)]]
+                          : []),
+                        ...(!d.catalogue && !d.archived
+                          ? [['Delete', Trash2, () => app.remove('documents', d), true]]
+                          : []),
+                      ]
+                      return (
+                        <div key={d.id} className="kb-entry">
+                          <div className="kb-row">
+                            <button
+                              type="button"
+                              aria-haspopup="dialog"
+                              aria-label={d.title + ' · ' + source}
+                              className="kb-summary"
+                              onClick={() => inspect(d.id)}
+                            >
+                              <Icon />
+                              <span>
+                                <strong>{d.title}</strong>
+                                {d.fault_code && <small>{d.fault_code}</small>}
+                                {d.replaces_slot && (
+                                  <small>
+                                    Replaces{' '}
+                                    {d.replaces_slot === 'sheet'
+                                      ? 'specification sheet'
+                                      : 'operating manual'}
+                                  </small>
+                                )}
+                                {global && kind === 'MANUAL' && d.model && (
+                                  <small>
+                                    {d.catalogue ? 'Standard model file' : 'Additional document'}
+                                  </small>
+                                )}
+                              </span>
+                            </button>
+                            <span className="kb-target">
+                              {assigned ? (
+                                <>
+                                  {app.customer(assigned.customer)?.name || 'Machine'}
+                                  <small>SN {assigned.code}</small>
+                                </>
+                              ) : d.archived ? (
+                                '—'
+                              ) : (
+                                source
+                              )}
+                            </span>
+                            <span className="kb-state" data-status={statusKey}>
+                              {labels[statusKey]}
+                            </span>
+                            <div className="kb-row-actions">
+                              {!d.archived && (
+                                <Button className="kb-edit" onClick={() => edit(d)}>
+                                  {d.catalogue ? 'Edit model' : 'Edit'}
+                                </Button>
+                              )}
+                              {more.length > 0 && (
+                                <ActionMenu label={'Actions for ' + d.title} items={more} />
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      )
+                    }}
+                  </PagedList>
+                </div>
+              ) : (
+                <div className="empty">
+                  {text || state
+                    ? 'No matching resources.'
+                    : {
+                        FAQ: 'No FAQs yet.',
+                        MANUAL: 'No documents yet.',
+                        TROUBLESHOOTING:
+                          'No troubleshooting guides yet. Add a guide to explain how to resolve a fault.',
+                      }[kind]}
+                </div>
+              )}
+            </>
           )
         }}
       </Remote>

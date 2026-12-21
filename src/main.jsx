@@ -1,4 +1,7 @@
+import { hiddenField, installationRows, modelRows, settingsRows } from './ui/machineDisplay'
+import { passphrase } from './ui/passphrase'
 import { Knowledge } from './ui/Knowledge'
+import { MachinePicker } from './ui/MachinePicker'
 import { Customers as CustomerIndex, Customer as CustomerPage } from './ui/Accounts'
 import {
   CustomerFields,
@@ -8,7 +11,7 @@ import {
   customerInput,
   memberInput,
 } from './ui/AccountForms'
-import { MachineEditor, InstallationPhoto, InstallationSummary } from './ui/MachineEditor'
+import { MachineEditor, InstallationPhoto, MachineFacts } from './ui/MachineEditor'
 import { machinePayload, registerable, warranty } from './ui/machineRules'
 import { PagedList, ReportPage } from './ui/Pagination'
 import { MediaPreview, PdfInput, useStoredPreview } from './ui/MediaPreview'
@@ -252,7 +255,6 @@ function App() {
       !signedIn ||
       (![
         '/fleet',
-        '/monitor',
         '/maintenance',
         '/machines',
         '/breakdowns',
@@ -364,7 +366,7 @@ function App() {
             {(db.telemetryMode === 'SIMULATED' ||
               db.machines.some((m) => m.telemetry_mode === 'SIMULATED')) &&
               !pathname.endsWith('/new') &&
-              /^\/(machines|monitor|fleet|events|breakdowns|overview|$)/.test(pathname) && (
+              /^\/(machines|fleet|events|breakdowns|overview|$)/.test(pathname) && (
                 <div className="simulation-note" role="note">
                   {db.machines.some((m) => m.telemetry_source === 'corvina')
                     ? 'Some machines still have simulated readings. Check each machine before using reports.'
@@ -390,7 +392,7 @@ function App() {
                 <>
                   <Route path="/customers" element={<Customers />} />
                   <Route path="/customers/:id" element={<Customer />} />
-                  <Route path="/monitor" element={<Machines monitor />} />
+                  <Route path="/monitor" element={<LegacyMonitor />} />
                   <Route path="/maintenance" element={<MaintenanceDirectory />} />
                   <Route path="/settings" element={<SettingsDirectory />} />
                   <Route path="/documents" element={<Library />} />
@@ -662,7 +664,15 @@ function MaintenanceDirectory() {
     </>
   )
 }
-function Machines({ monitor = false }) {
+function LegacyMonitor() {
+  const { search, hash } = useLocation()
+  const filters = new URLSearchParams(search)
+  if (!filters.has('access')) filters.set('access', 'ACTIVE')
+  return <Navigate replace to={{ pathname: '/machines', search: filters.toString(), hash }} />
+}
+
+function Machines() {
+  const [expanded, expandFilters] = useState(false)
   const { machines, customers, model, series, families, edit, admin, manager, load, tell } =
     useApp()
   const [params, change] = useSearchParams(),
@@ -671,7 +681,6 @@ function Machines({ monitor = false }) {
     family = params.get('series') || '',
     owner = params.get('customer') || '',
     search = (v) => choose('q', v),
-    filter = (v) => choose('access', v),
     pick = (v) => choose('series', v),
     status = params.get('state') || '',
     grid = params.get('view') === 'grid'
@@ -683,7 +692,6 @@ function Machines({ monitor = false }) {
   }
   const units = machines.filter(
     (m) =>
-      (!monitor || !m.status || m.status === 'ACTIVE') &&
       (!owner || m.customer === owner) &&
       (!status ||
         status === connection(m) ||
@@ -708,22 +716,17 @@ function Machines({ monitor = false }) {
             ? ['Expired', 'Expires soon'].includes(
                 warranty(m.installation, new Date().toLocaleDateString('sv-SE')),
               )
-            : m.status === tab)),
+            : (m.status || 'ACTIVE') === tab)),
   )
   return (
     <>
-      <Head title={monitor ? 'Fleet Monitor' : 'Machines'}>
+      <Head title="Machines">
         <IconBtn
           icon={RefreshCw}
           label="Refresh machines"
           onClick={() => load().catch((e) => tell(e.message))}
         />
-        {monitor && (
-          <Link className="btn" to="/events">
-            <ArrowUpRight /> View events
-          </Link>
-        )}
-        {admin && !monitor && (
+        {admin && (
           <Button primary icon={Plus} onClick={() => edit('machines')}>
             Add machine
           </Button>
@@ -734,21 +737,43 @@ function Machines({ monitor = false }) {
           </Button>
         )}
       </Head>
-      <div className="tools machine-filters">
-        {!monitor && (
-          <Tabs
-            items={[
-              ['all', 'All', machines.length],
-              ['ACTIVE', 'Active'],
-              ['DEACTIVATED', 'Inactive'],
-              ['review', 'Needs review'],
-              ...(machines.some((m) => m.installation?.warranty_end)
-                ? [['warranty', 'Warranty due']]
-                : []),
-            ]}
-            value={tab}
-            set={filter}
-          />
+      <div className="machine-shortcuts">
+        <Tabs
+          items={[
+            ['all', 'All'],
+            ['Online', 'Online'],
+            ['Offline', 'Offline'],
+            ['Running', 'Running'],
+            ['Faults', 'Breakdowns'],
+            ...(admin ? [['DEACTIVATED', 'Inactive']] : []),
+          ]}
+          value={tab === 'DEACTIVATED' ? tab : status || tab}
+          set={(key) => {
+            const next = new URLSearchParams(params)
+            next.delete('state')
+            next.delete('access')
+            if (key === 'DEACTIVATED') next.set('access', key)
+            else if (key !== 'all') next.set('state', key)
+            change(next, { replace: true })
+          }}
+        />
+        <button className="machine-filter-toggle" type="button" aria-expanded={expanded}
+          aria-controls="machine-filters" onClick={() => expandFilters(!expanded)}>
+          <Filter size={15} /> {expanded ? 'Hide filters' : 'Filters'}
+        </button>
+        {admin && (
+          <Link className="text-link" to="/events">View events <ArrowUpRight size={15} /></Link>
+        )}
+      </div>
+      <div id="machine-filters" className="tools machine-filters" data-expanded={expanded}>
+        {admin && (
+          <Select aria-label="Registration status" value={tab} onChange={e => choose('access', e.target.value)}>
+            <option value="all">All registrations</option>
+            <option value="ACTIVE">Active</option>
+            <option value="DEACTIVATED">Inactive</option>
+            <option value="review">Needs review</option>
+            <option value="warranty">Warranty due</option>
+          </Select>
         )}
         {admin && (
           <Select
@@ -772,10 +797,11 @@ function Machines({ monitor = false }) {
             'Stale',
             'Faults',
             'Failed',
+            'Running',
             ...new Set(
               machines
                 .map((m) => words(m.run_status || m.run_state))
-                .filter((s) => s !== 'Unknown'),
+                .filter((s) => !['Unknown', 'Running', 'Online', 'Offline', 'Stale', 'Faults', 'Failed'].includes(s)),
             ),
           ].map((o) => (
             <option value={o} key={o}>
@@ -889,13 +915,7 @@ function PasswordChoice({ existing }) {
     [error, fail] = useState('')
   async function generate() {
     try {
-      set(
-        Array.from({ length: 3 }, () =>
-          Array.from(crypto.getRandomValues(new Uint8Array(12)), (v) =>
-            v.toString(16).padStart(2, '0'),
-          ).join(''),
-        ),
-      )
+      set(Array.from({ length: 3 }, passphrase))
       fail('')
     } catch {
       fail('Could not generate passwords.')
@@ -980,8 +1000,6 @@ const pretty = (s) =>
     .replaceAll('_', ' ')
     .toLowerCase()
     .replace(/^./, (c) => c.toUpperCase())
-const safe = (k) =>
-  !/(password|secret|token|api_key|base64|signed_url|photo_url|image_url)/i.test(k)
 function show(v) {
   if (v == null || v === '') return '—'
   if (typeof v === 'boolean') return v ? 'Yes' : 'No'
@@ -1012,8 +1030,8 @@ function Data({ data }) {
       <Empty text="No records" />
     )
   const fields = Object.entries(data).filter(
-    ([k]) =>
-      safe(k) &&
+    ([k, value]) =>
+      !hiddenField(k, value) &&
       ![
         'report',
         'previous_service_id',
@@ -1850,35 +1868,23 @@ function MachineTab({ tab, m, canInvestigate }) {
   )
   const read = path + '/' + tab + (q.size ? '?' + q : '')
   if (tab === 'overview') {
-    const summary = {
-      serial_number: m.code,
-      model: m.modelName,
-      nickname: m.nickname,
-      run_state: m.run_state,
-      online: m.online,
-      is_online: m.is_online,
-      online_status: m.online_status,
-      sync_enabled: admin ? m.sync_enabled : undefined,
-    }
+    const catalogue = model(m.model)
+    const specs = (info) => (
+      <MachineFacts title="Model specifications" rows={modelRows({ ...catalogue, ...info })} />
+    )
     return (
       <>
-        {admin && <InstallationSummary m={m} />}
-        {m.status !== 'DEACTIVATED' && (
+        {admin && (
+          <MachineFacts title="Machine details"
+            rows={installationRows(m, new Date().toLocaleDateString('sv-SE'))} />
+        )}
+        {m.status === 'DEACTIVATED' ? specs() : (
           <Remote path={path}>
-            {(d) => (
-              <Readings
-                data={d}
-                m={m}
-                canInvestigate={canInvestigate}
-                details={(extra) => (
-                  <Sections
-                    value={extra}
-                    summary={summary}
-                    render={show}
-                    heading="Machine details"
-                  />
-                )}
-              />
+            {(data) => (
+              <>
+                <Readings data={data} m={m} canInvestigate={canInvestigate} />
+                {specs(data.model_info || data.machine?.model_info)}
+              </>
             )}
           </Remote>
         )}
@@ -1896,7 +1902,7 @@ function MachineTab({ tab, m, canInvestigate }) {
         </div>
         <ConnectionCheck key={m.id + m.updated_at} m={m} />
         <Remote path={'admin/' + path}>
-          {(d) => <Sections value={d} render={show} heading="Configuration" />}
+          {(d) => <MachineFacts title="Monitoring settings" rows={settingsRows(d)} />}
         </Remote>
       </>
     )
@@ -2032,7 +2038,7 @@ function PlanQuantity({ value }) {
   )
 }
 
-function FormFields({ type, x, editing }) {
+function FormFields({ type, x, editing, onPublication }) {
   const app = useApp()
   const {
     admin,
@@ -2067,8 +2073,9 @@ function FormFields({ type, x, editing }) {
       <label key={k}>
         {title}
         {Array.isArray(kind) ? (
-          <Select {...props}>
-            {!required && <option value="">None</option>}
+          <Select {...props} onChange={k === "published" ? e => onPublication(e.target.value) : undefined}>
+            {required && type === "documents" && ["model","machine_id"].includes(k) && <option value="">Choose {title.toLowerCase()}</option>}
+            {!required && <option value="">{k === 'replaces_slot' ? 'Keep both documents' : 'None'}</option>}
             {kind.map((o) => (
               <option key={o.id || o} value={o.id || o}>
                 {o.code || o.name || scopeLabel(o)}
@@ -2099,10 +2106,9 @@ function FormFields({ type, x, editing }) {
     </label>
   )
   const [scope, setScope] = useState(
-    x.is_general ? 'general' : x.model && !x.machine_id ? 'model' : 'machine',
+    x.is_general ? 'general' : x.machine_id ? 'machine' : x.model ? 'model' : '',
   )
   const kind = x.doc_type || 'MANUAL'
-  const machine = () => field('machine_id', machines, true, 'Machine')
   switch (type) {
     case 'catalogue':
       return (
@@ -2127,7 +2133,7 @@ function FormFields({ type, x, editing }) {
       return !admin ? (
         field('nickname', 'text', true)
       ) : (
-        <MachineEditor {...{ x, models, customers, profiles, lifecycle, telemetryMode }} />
+        <MachineEditor {...{ x, models, customers, machines, profiles, lifecycle, telemetryMode }} />
       )
     case 'resetLogin':
       return (
@@ -2202,14 +2208,21 @@ function FormFields({ type, x, editing }) {
       return (
         <>
           <label>
-            Visible to
-            <Select name="scope" value={scope} onChange={(e) => setScope(e.target.value)}>
-              <option value="general">General</option>
+            Applies to
+            <Select required name="scope" value={scope} onChange={(e) => setScope(e.target.value)}>
+              <option value="">Choose who can see this</option>
+              <option value="general">All machines</option>
               <option value="model">Machine model</option>
-              <option value="machine">Individual machine</option>
+              <option value="machine">Specific machine</option>
             </Select>
           </label>
-          {scope === 'machine' && machine()}
+          {scope === 'machine' && (
+            <label className="kb-machine">
+              Machine
+              <MachinePicker name="machine_id" machines={machines} app={app} defaultValue={x.machine_id} />
+            </label>
+          )}
+          {scope === 'model' && <small>Published changes affect every machine of this model.</small>}
           {scope === 'model' &&
             field(
               'model',
@@ -2223,7 +2236,7 @@ function FormFields({ type, x, editing }) {
           {scope === 'general' && (
             <small>
               {kind === 'FAQ'
-                ? 'All signed-in users can see published general FAQs.'
+                ? 'All signed-in users can see this FAQ once published.'
                 : 'Available on all machines with Documents access.'}
             </small>
           )}
@@ -2238,7 +2251,7 @@ function FormFields({ type, x, editing }) {
                 { id: 'sheet', name: 'Specification sheet' },
               ],
               false,
-              'Replace inherited PDF for this machine',
+              'Replace a model PDF for this machine',
             )}
           {field('title', 'text', true, kind === 'FAQ' ? 'Question' : 'Title')}
           {field(
@@ -2275,13 +2288,15 @@ function FormFields({ type, x, editing }) {
               'Status',
               editing && x.published !== false ? 'published' : 'draft',
             )}
+            <details><summary>Advanced options</summary>
             {field(
               'display_order',
               'number',
               true,
-              'Display order (lowest first)',
+              'Display order',
               x.display_order ?? 0,
             )}
+            <small>Lower numbers appear first.</small></details>
           </div>
         </>
       )
@@ -2473,6 +2488,8 @@ async function saveRecord(type, x, remove, form, admin, models, uploadsEnabled) 
 
     if (type === 'machines' && !admin) path = 'client/machines/' + x.id + '/nickname'
     if (type === 'documents') {
+      if (!data.scope || (data.scope === 'machine' && !data.machine_id) || (data.scope === 'model' && !data.model))
+        throw Error('Choose who can see this resource before saving.')
       if (editing) method = 'PUT'
       const capability = await api('admin/documents?page_size=1')
       if (!capability.library_ready)
@@ -2521,9 +2538,22 @@ function Editor({ panel, back }) {
   const { open, load, tell, admin, models, uploadsEnabled, set } = useApp(),
     navigate = useNavigate()
   const { type, item: x, remove } = panel
+  const fileName = panel.replaceFile && (type === 'catalogue' ? 'asset_' + panel.replaceFile : 'file')
+  useEffect(() => {
+    if (!fileName) return
+    const frame = requestAnimationFrame(() => {
+      const input = document.getElementById('live-form')?.elements.namedItem(fileName)
+      const zone = input?.closest('.asset-zone')
+      const target = zone?.querySelector('.asset-actions button') || input
+      target?.focus({ preventScroll: true })
+      target?.scrollIntoView({ block: 'center' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [fileName])
   const [error, fail] = useState(''),
     [busy, wait] = useState(false),
     [result, display] = useState(null)
+  const [publication, setPublication] = useState(x.published ? 'published' : 'draft')
   const page = !!back,
     creating = page || panel.creating
   const [dirty, mark] = useState(false)
@@ -2561,7 +2591,7 @@ function Editor({ panel, back }) {
     {
       documents:
         (remove ? 'Delete ' : creating ? 'Add ' : 'Edit ') +
-        ({ FAQ: 'FAQ', TROUBLESHOOTING: 'guide', MANUAL: 'document' }[x.doc_type] || 'document'),
+        ({ FAQ: 'FAQ', TROUBLESHOOTING: 'troubleshooting guide', MANUAL: 'document' }[x.doc_type] || 'document'),
       password: 'Change password',
       resetLogin: 'Reset password',
       permissions: panel.justCreated ? 'Assign machines to ' + x.name : 'Machine access',
@@ -2582,7 +2612,9 @@ function Editor({ panel, back }) {
     wait(true)
     fail('')
     try {
-      const assignedRole = new FormData(e.currentTarget).get('role')
+      const fields = new FormData(e.currentTarget)
+      if (fileName && !fields.get(fileName)?.size) throw Error('Choose a replacement PDF before saving.')
+      const assignedRole = fields.get('role')
       const response = await saveRecord(
         type,
         x,
@@ -2618,6 +2650,17 @@ function Editor({ panel, back }) {
       const machineRecord = type === 'planning' || type === 'maintenance'
       if (machineRecord) set((db) => ({ ...db, recordRevision: crypto.randomUUID() }))
       if (type === 'documents') set((db) => ({ ...db, revision: crypto.randomUUID() }))
+      if (creating && type === 'machines' && !page && !refreshFailed) {
+        mark(false)
+        display({
+          id: response?.id || response?.machine_id,
+          serial: fields.get('serial_number').trim(),
+          model: fields.get('model'),
+          model_id: fields.get('model_id'),
+          customer: fields.get('tenant_id'),
+        })
+        return
+      }
       open(null)
       const buyer = response?.tenant?.id || response?.data?.tenant?.id
       if (panel.creating && type === 'customers' && buyer && !refreshFailed)
@@ -2677,10 +2720,12 @@ function Editor({ panel, back }) {
             : 'Saving…'
           : remove
             ? 'Delete'
-            : creating
-              ? type === 'documents'
-                ? 'Save resource'
-                : 'Create ' + labels[type]
+            : type === 'documents'
+              ? publication === 'published'
+                ? x.published ? 'Save changes' : 'Publish'
+                : x.published ? 'Unpublish and save draft' : 'Save draft'
+              : creating
+                ? type === 'machines' ? 'Register machine' : 'Create ' + labels[type]
               : ['credentials', 'sync'].includes(type)
                 ? title
                 : 'Save changes'}
@@ -2700,19 +2745,18 @@ function Editor({ panel, back }) {
         {page && type === 'customers' && (
           <p>Register the company before adding its machines. Required fields are marked with *.</p>
         )}
-        {page && type === 'machines' && (
-          <p>Choose the customer and enter the serial number shown on the machine.</p>
-        )}
         {remove ? (
           <p>
             Delete {x.title || x.name || x.planned_recipe_name || x.raw_tag_key || labels[type]}?{' '}
-            {type === 'users'
+            {type === 'documents' && (x.is_general || x.model)
+              ? 'This removes it from ' + (x.is_general ? 'all machines.' : 'all machines of model ' + x.model + '.')
+              : type === 'users'
               ? 'This user will lose access to their assigned machines.'
               : 'This action cannot be undone here.'}
           </p>
         ) : (
           <PickerChange.Provider value={markChanged}>
-            <FormFields type={type} x={x} editing={!creating} />
+            <FormFields type={type} x={x} editing={!creating} onPublication={setPublication} />
           </PickerChange.Provider>
         )}
       </div>
@@ -2734,10 +2778,27 @@ function Editor({ panel, back }) {
             ? 'wide-panel'
             : ''
       }
-      title={title}
+      title={fileName ? (type === 'catalogue'
+        ? 'Replace ' + (panel.replaceFile === 'manual' ? 'operating manual' : 'specification sheet') + ' for all ' + x.code + ' machines'
+        : 'Replace PDF · ' + x.title) : result && type === 'machines' ? 'Machine registered' : title}
       close={close}
     >
-      {result ? (
+      {result && type === 'machines' ? (
+        <div className="registration-success">
+          <strong>{result.model} · {result.serial}</strong>
+          <p>Monitoring is off. You can set it up in machine settings.</p>
+          {result.id && (
+            <Button primary onClick={() => { open(null); navigate('/machines/' + result.id) }}>
+              View machine
+            </Button>
+          )}
+          <Button onClick={() => {
+            display(null)
+            open({ type: 'machines', creating: true, item: { customer: result.customer, model_id: result.model_id } })
+          }}>Add another machine</Button>
+          <Button onClick={close}>Done</Button>
+        </div>
+      ) : result ? (
         <div className="fields">
           {type === 'credentials' ? (
             <label>
