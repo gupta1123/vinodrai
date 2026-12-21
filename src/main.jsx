@@ -627,7 +627,7 @@ function MaintenanceDirectory() {
       <div className="tools">
         <SearchField value={q} set={set} placeholder="Search machines or customers" />
       </div>
-      <div className="card">
+      <div className="card maintenance-directory">
         <Table
           caption="Machine maintenance"
           items={items}
@@ -2002,6 +2002,36 @@ function Creation({ type, back }) {
       }
   return <Editor panel={{ type, item }} back={back} />
 }
+const quantityMessage = 'Enter a whole number of 0 or more.'
+
+function PlanQuantity({ value }) {
+  const [invalid, setInvalid] = useState(false)
+  return (
+    <label>
+      Planned quantity
+      <input
+        name="planned_quantity"
+        type="number"
+        inputMode="numeric"
+        required
+        min="0"
+        step="1"
+        defaultValue={value ?? ''}
+        aria-invalid={invalid}
+        aria-describedby={invalid ? 'quantity-error' : undefined}
+        onInput={(e) => setInvalid(!e.currentTarget.validity.valid)}
+        onInvalid={(e) => {
+          e.preventDefault()
+          setInvalid(true)
+          if (e.currentTarget.form.querySelector(':invalid') === e.currentTarget)
+            e.currentTarget.focus()
+        }}
+      />
+      {invalid && <span id="quantity-error" role="alert">{quantityMessage}</span>}
+    </label>
+  )
+}
+
 function FormFields({ type, x, editing }) {
   const app = useApp()
   const {
@@ -2126,7 +2156,7 @@ function FormFields({ type, x, editing }) {
         <>
           {field('plan_date', 'date', true)}
           {field('planned_recipe_name', 'text', true)}
-          {field('planned_quantity', 'number', true)}
+          <PlanQuantity value={x.planned_quantity} />
         </>
       )
     case 'maintenance': {
@@ -2404,6 +2434,8 @@ async function saveRecord(type, x, remove, form, admin, models, uploadsEnabled) 
     path = 'admin/machines/' + x.machine_id + '/' + type
     if (editing) data.record_id = x.id
     if (remove) return api(path, { record_id: x.id }, method)
+    if (type === 'planning' && (!Number.isInteger(data.planned_quantity) || data.planned_quantity < 0))
+      throw Error(quantityMessage)
     if (type === 'maintenance') {
       if ('sheet' in files) data.report = files.sheet
       if (data.record_type !== 'COMPLETED_EVENT' && !data.due_at && data.due_running_hours == null)
@@ -2658,7 +2690,7 @@ function Editor({ panel, back }) {
   function markChanged() {
     mark(true)
     if (
-      ['catalogue', 'machines', 'maintenance', 'customers', 'users', 'permissions'].includes(type)
+      ['catalogue', 'machines', 'maintenance', 'planning', 'customers', 'users', 'permissions'].includes(type)
     )
       fail('')
   }

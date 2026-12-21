@@ -253,6 +253,20 @@ async function check(path) {
           result.push([el.className || el.tagName, el.scrollWidth - el.clientWidth])
       return result
     })
+    if (path === 'maintenance') {
+      const link = p.getByRole('link', { name: 'View maintenance' }).first()
+      await link.waitFor()
+      const oneLine = (el) => {
+        const range = document.createRange()
+        range.selectNodeContents(el.firstChild)
+        return range.getClientRects().length === 1 && el.scrollWidth <= el.clientWidth + 1
+      }
+      assert.ok(await link.evaluate(oneLine), 'Maintenance link at ' + width)
+      if (width > 760) {
+        const header = p.getByRole('columnheader', { name: 'Service records' })
+        assert.ok(await header.evaluate(oneLine), 'Service records header at ' + width)
+      }
+    }
     if (issues.length) failures.add(path + ' ' + width + ' ' + JSON.stringify(issues))
     if (width === 390) await shot(path.replaceAll('/', '-').replace('?tab=', '-'))
     checks++
@@ -364,6 +378,27 @@ try {
   await p.locator('.rdp-day:not(.rdp-outside) button').nth(8).click()
   await p.locator('.sc-calendar').waitFor({ state: 'hidden' })
   assert.match(await p.locator('.sc-field').inputValue(), /-09$/)
+  const quantity = p.locator('[name=planned_quantity]')
+  const planWrites = []
+  const trackPlan = (req) => {
+    if (req.method() === 'POST' && req.url().endsWith('/admin/machines/m/planning'))
+      planWrites.push(req.postDataJSON())
+  }
+  p.on('request', trackPlan)
+  await p.locator('[name=planned_recipe_name]').fill('Tank')
+  for (const bad of ['-5', '1.5', '']) {
+    await quantity.fill(bad)
+    await p.getByRole('button', { name: 'Create plan' }).click()
+    await p.locator('#quantity-error').waitFor()
+    assert.equal(await quantity.evaluate((input) => input.validity.valid), false)
+  }
+  assert.equal(planWrites.length, 0)
+  await quantity.fill('10')
+  await p.locator('#quantity-error').waitFor({ state: 'hidden' })
+  await p.getByRole('button', { name: 'Create plan' }).click()
+  await p.waitForURL((url) => url.pathname !== '/planning/new')
+  p.off('request', trackPlan)
+  assert.deepEqual(planWrites.map((body) => body.planned_quantity), [10])
   await go('maintenance/new?machine_id=m')
   await p.locator('.sc-date').click()
   await tap('Today')

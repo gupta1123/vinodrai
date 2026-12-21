@@ -669,6 +669,24 @@ body:has(dialog[open]) {
   display: inline;
   overflow-wrap: anywhere;
 }
+.maintenance-directory .ledger :is(th, td):last-child {
+  width: 200px;
+  white-space: nowrap;
+}
+.maintenance-directory .ledger .text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+@media (max-width: 760px) {
+  .maintenance-directory .ledger tr td:last-child {
+    grid-column: 1 / -1;
+    width: auto;
+  }
+  .maintenance-directory .ledger .text-link {
+    min-height: 44px;
+  }
+}
 .unit-link,
 .event-open {
   font-weight: 570;
